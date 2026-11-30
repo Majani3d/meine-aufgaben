@@ -1,0 +1,1646 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <title>Meine Aufgaben</title>
+  <style>
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+    body {
+      margin: 0;
+      background: #f3f6f8;
+      color: #203340;
+      font: 1rem/1.5 "Inter", system-ui, sans-serif;
+    }
+
+    main {
+      --seitenrand: clamp(0.75rem, 3vw, 1.75rem);
+      display: flex;
+      flex-direction: column;
+      width: min(56rem, 100%);
+      height: 100vh;
+      height: var(--sichtbare-hoehe, 100dvh);
+      position: relative; top: var(--sichtbarer-anfang, 0px);
+      container-type: size;
+      margin-inline: auto;
+      background: white;
+      border-inline: 1px solid #d7e0e4;
+    }
+
+    .kopf {
+      flex: none; display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 0.25rem 0.75rem; padding: 0.65rem var(--seitenrand);
+      border-top: 3px solid #21695d; border-bottom: 1px solid #d7e0e4;
+    }
+    h1 { margin: 0; font-size: clamp(1.1rem, 3.3vw, 1.8rem); line-height: 1.2; }
+    label { display: block; margin-bottom: 0.4rem; font-weight: 600; }
+    .eingabezeile, .aufgabe { display: flex; gap: 0.4rem; }
+    input, button { font: inherit; border-radius: 0.4rem; }
+    input { flex: 1; min-width: 0; padding: 0.4rem 0.65rem; border: 1px solid #87979f; }
+    button { padding: 0.4rem 0.7rem; cursor: pointer; }
+    .hinzufuegen { background: #21695d; border: 0; color: white; font-weight: 600; }
+    .hinzufuegen:hover { background: #184f46; }
+    :focus-visible { outline: 3px solid #2674a3; outline-offset: 2px; }
+    #fehler { margin: 0.5rem 0 0; color: #9c322b; }
+    .verlaufsleiste { display: flex; gap: 0.3rem; }
+    .verlaufsleiste button {
+      font-size: 0.875rem; background: white; color: #203340; border: 1px solid #87979f;
+    }
+    .verlaufsleiste button:disabled { color: #687780; background: #f3f6f8; border-color: #d7e0e4; cursor: default; }
+    .bedienbereich {
+      flex: 0 1 auto; min-height: 0; max-height: 58%; display: flex; flex-direction: column;
+      border-top: 1px solid #c4d4d0; background: #f8faf9;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .eingabescroller {
+      position: relative; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+      padding: 0.6rem var(--seitenrand) 0.4rem;
+      display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 0.45rem 1rem; align-items: center; align-content: start;
+    }
+    #formular, #sprachpanel { min-width: 0; grid-column: 1; grid-row: 1; }
+    .eingabescroller:has(#sprachpanel:not([hidden])) #formular { grid-row: 2; }
+    #spracheinstellungen { grid-column: 1 / -1; }
+    summary { width: fit-content; padding-block: 0.2rem; cursor: pointer; color: #21695d; font-size: 0.9rem; }
+    .mikrotasten { grid-column: 2; grid-row: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+    .kurztext { display: none; }
+    .mikrotasten button {
+      display: grid; place-items: center; align-content: center; gap: 0.2rem; padding: 0.4rem;
+      color: #184f46; background: #f1f7f5; border: 1px solid #9bbcb6; font-size: 0.9rem;
+    }
+    .mikrotasten svg { width: 3.75rem; height: 1.45rem; fill: none; stroke: currentColor; stroke-width: 2; }
+    .mikrotasten button[aria-pressed="true"] { background: #9b302e; color: white; border-color: #78211f; }
+    .mikrotasten button:disabled { background: #f3f6f8; color: #687780; border-color: #d7e0e4; cursor: default; }
+    #formular label, #entwurfstitel { margin-bottom: 0.15rem; font-size: 0.85rem; }
+    #entwurf {
+      display: block; width: 100%; min-height: 2.5rem; max-height: 8rem;
+      border: 1px solid #87979f; border-radius: 0.4rem; padding: 0.3rem 0.6rem; font: inherit; resize: vertical;
+    }
+    .entwurfsaktionen { grid-column: 2; grid-row: 2; display: flex; flex-wrap: wrap; gap: 0.3rem; }
+    #sprachpanel[hidden] + .entwurfsaktionen { display: none; }
+    .entwurfsaktionen button { padding: 0.25rem 0.55rem; font-size: 0.875rem; background: white; border: 1px solid #87979f; }
+    .sprachstatus {
+      flex: none; display: flex; flex-wrap: wrap; gap: 0.1rem 0.6rem;
+      padding-inline: var(--seitenrand); color: #324e48; font-size: 0.85rem;
+    }
+    .sprachstatus p { margin: 0; padding-top: 0.25rem; }
+    #sprachmeldung { font-weight: 600; }
+    #sprachmeldung:empty { display: none; }
+    #spracheinstellungen h2 { font-size: 1rem; margin: 1.1rem 0 0.25rem; }
+    #spracheinstellungen p { font-size: 0.9rem; margin: 0.3rem 0 0.55rem; }
+    #spracheinstellungen button { background: white; border: 1px solid #87979f; }
+    #spracheinstellungen label { margin-top: 1.2rem; }
+    #onlineZulassen { accent-color: #21695d; }
+    .sprachprofil { padding: 0.6rem 0; }
+
+    .liste { position: relative; display: flex; flex: 1 1 0; min-height: 0; }
+    #listenfenster {
+      flex: 1; min-width: 0; height: 100%; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none;
+      padding-inline: var(--seitenrand); scrollbar-gutter: stable;
+    }
+    #listenfenster:focus-visible { outline-offset: -3px; }
+    #leer { color: #52636e; margin: 1rem 0; }
+    #zuletzt {
+      flex: 0 0 min(30%, 15rem); align-self: flex-start; max-height: 100%; overflow-y: auto;
+      overscroll-behavior: contain; scrollbar-width: thin; overflow-wrap: anywhere;
+      padding: 0.65rem 0.8rem; border: 1px solid #c4d4d0; border-width: 0 0 1px 1px;
+      border-bottom-left-radius: 0.5rem; background: #f1f7f5; font-size: 0.875rem;
+    }
+    #zuletzt h2 { margin: 0; color: #184f46; font-size: inherit; line-height: 1.25; }
+    #zuletzt ul { list-style: none; margin: 0; padding: 0; }
+    #zuletzt li { padding-block: 0.3rem; }
+    #zuletzt p { margin: 0.3rem 0 0; }
+    ol { margin: 0; padding-left: 2.35rem; }
+    li { padding: 0.1rem 0; }
+    li + li { border-top: 1px solid #e5eaed; }
+    li::marker { color: #21695d; font-weight: 650; }
+    .aufgabe { align-items: center; gap: 0.5rem; }
+    .aufgabe span { flex: 1; overflow-wrap: anywhere; min-width: 0; }
+    .ziehgriff {
+      flex: 0 0 44px; height: 44px; padding: 0;
+      border: 1px solid transparent; background: transparent; color: #52636e;
+      cursor: grab; touch-action: none; user-select: none; -webkit-touch-callout: none;
+    }
+    .ziehgriff::before {
+      content: ""; display: inline-block; width: 14px; height: 21px;
+      vertical-align: middle;
+      background: radial-gradient(circle, currentColor 2px, transparent 2.5px) 0 0 / 7px 7px;
+    }
+    .ziehgriff:hover, .wird-gezogen .ziehgriff { background: #e6f2ef; color: #184f46; }
+    .wird-gezogen { background: #f1f7f5; }
+    .wird-gezogen .ziehgriff { cursor: grabbing; }
+    .loeschen { background: white; border: 1px solid #c3cdd2; color: #43545e; }
+    .loeschen:hover { color: #932e2b; background: #fff4f3; }
+
+    @media (max-width: 42rem) {
+      .eingabescroller { grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.45rem; }
+      .mikrotasten { grid-template-columns: repeat(2, 3.6rem); gap: 0.25rem; }
+      .mikrotasten button { padding: 0.2rem; font-size: 0.75rem; min-height: 44px; gap: 0; }
+      .mikrotasten svg { width: 100%; max-width: 3.25rem; }
+      .kurztext { display: inline; }
+      .eingabescroller:has(#sprachpanel:not([hidden])) #formular, .entwurfsaktionen { grid-column: 1 / -1; }
+      .entwurfsaktionen { grid-row: 3; }
+      .kopf { padding-block: 0.35rem; gap: 0.2rem; }
+      .verlaufsleiste button { padding: 0.35rem 0.45rem; }
+      #formular label, #entwurfstitel, .langtext {
+        position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+      }
+      .hinzufuegen { min-width: 44px; min-height: 44px; font-size: 1.25rem; line-height: 1; }
+      #zuletzt { flex-basis: 32%; padding: 0.45rem; font-size: 0.8rem; line-height: 1.35; }
+      .liste:has(#zuletzt:not([hidden])) #listenfenster { padding-inline: 0.25rem; scrollbar-gutter: auto; scrollbar-width: thin; }
+      .liste:has(#zuletzt:not([hidden])) ol { padding-left: 1.65rem; }
+      .liste:has(#zuletzt:not([hidden])) .aufgabe { gap: 0.2rem; }
+      .liste:has(#zuletzt:not([hidden])) .ziehgriff { flex-basis: 34px; }
+      .liste:has(#zuletzt:not([hidden])) .loeschen { padding-inline: 0.35rem; font-size: 0.8rem; min-height: 44px; }
+    }
+    @media (max-width: 23rem), (max-height: 32rem) {
+      .eingabescroller { gap: 0.25rem 0.65rem; padding-block: 0.3rem; }
+      summary { font-size: 0.8rem; }
+      #entwurf { height: 2.5rem; }
+    }
+    @media (max-width: 23rem) {
+      .kopf { flex-wrap: nowrap; }
+      h1 { font-size: 1.05rem; }
+      .verlaufsleiste button { font-size: 0.8rem; padding-inline: 0.35rem; white-space: nowrap; }
+    }
+    @container (max-height: 30rem) {
+      .kopf { padding-block: 0.25rem; }
+      .bedienbereich { max-height: 50%; }
+      .eingabescroller { padding-block: 0.25rem; row-gap: 0.25rem; }
+      #entwurf { height: 2.5rem; }
+    }
+    @container (min-width: 42.01rem) and (max-height: 30rem) {
+      .eingabescroller { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #formular label, #entwurfstitel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    }
+  </style>
+  <style>
+    :root { --papier: #f7f1eb; --karte: #f4ece5; --linie: #cdbfb4; --tinte: #202124; --dunkel: #303438; }
+    body, main { background: var(--papier); color: var(--tinte); }
+    main { width: min(100%, 100rem); border: 0; padding-inline: clamp(0.4rem, 3vw, 3rem); }
+    .kopf { padding: clamp(0.4rem, 1.6vh, 1rem) 0; border: 0; border-bottom: 1px solid var(--linie); }
+    h1 { font-size: clamp(1.1rem, 3.2vw, 3rem); letter-spacing: -0.035em; }
+    .verlaufsleiste button, .mikrotasten button, .hinzufuegen {
+      border: 1px solid #24282b; background: var(--dunkel); color: white;
+      border-radius: 0.75rem; font-weight: 600; box-shadow: 0 2px 4px #49382525;
+    }
+    .hinzufuegen:hover, .mikrotasten button:hover:enabled, .verlaufsleiste button:hover:enabled { background: #414649; }
+    .mikrotasten button[aria-pressed="true"], .mikrotasten button[aria-pressed="true"]:hover { background: #843b34; }
+    .mikrotasten button[data-pausiert="true"] { outline: 2px dashed #966b39; outline-offset: -4px; }
+    .verlaufsleiste button:disabled, .mikrotasten button:disabled { background: #62605e; border-color: #77716d; color: #eee7e0; box-shadow: none; }
+    .liste { padding-block: 0; }
+    #listenfenster { padding-inline: 0.25rem; }
+    #leer:not([hidden]) { display: grid; align-content: center; text-align: center; height: 100%; margin: 0; color: var(--tinte); font-size: clamp(1.05rem, 2.2vw, 2.1rem); font-weight: 600; }
+    #leer small { font-size: 0.66em; font-weight: 400; margin-top: 0.35rem; }
+    #aufgaben { padding-left: 2.3rem; }
+    #aufgaben > li, #zuletzt li { margin-block: 0.2rem; border: 1px solid var(--linie); border-radius: 0.65rem; background: #fcf7f2; box-shadow: 0 1px 3px #40302012; }
+    #aufgaben > li::marker { color: #443c37; }
+    #aufgaben > li { position: relative; isolation: isolate; border: 0; background: transparent; box-shadow: none; }
+    #aufgaben > li::before { content: ""; position: absolute; z-index: -1; inset: 0 0 0 -2.1rem;
+      border: 1px solid var(--linie); border-radius: 0.65rem; background: #fcf7f2; pointer-events: none; }
+    .ziehgriff::before { color: #303438; }
+    #spracheinstellungen summary { list-style: none; }
+    #spracheinstellungen summary::-webkit-details-marker { display: none; }
+    #entwurf::placeholder { color: #807b77; font-size: clamp(0.72rem, 2vw, 0.85rem); line-height: 1.05; }
+    #aufgaben > li[data-ablage]::after { content: ""; position: absolute; left: -1.5rem; right: 0; height: 3px; background: #303438; border-radius: 2px; pointer-events: none; }
+    #aufgaben > li[data-ablage="vor"]::after { top: -3px; }
+    #aufgaben > li[data-ablage="nach"]::after { bottom: -3px; }
+    #zuletzt { flex-basis: min(35%, 31rem); border: 1px solid var(--linie); border-radius: 1rem; background: var(--karte); box-shadow: 0 3px 8px #45362216; }
+    #zuletzt h2 { color: var(--tinte); border-bottom: 1px solid var(--linie); padding-bottom: 0.35rem; }
+    #zuletztAnzahl { font-weight: 400; }
+    #zuletzt li { padding-inline: 0.45rem; }
+    .bedienbereich { flex: none; height: clamp(13rem, 28vh, 15rem); border: 1px solid var(--linie); border-radius: 1rem;
+      background: var(--karte); box-shadow: 0 4px 12px #49362018; margin-bottom: 0.5rem; overflow: hidden; }
+    .sprachstatus { height: 2.5rem; align-content: center; align-items: center; overflow-y: auto; border-bottom: 1px solid var(--linie); color: var(--tinte); }
+    .sprachstatus p { padding: 0; }
+    .eingabescroller { flex: 1; grid-template-rows: auto auto auto minmax(min-content, 1fr); scrollbar-gutter: stable; }
+    .mikrotasten { align-self: start; }
+    .mikrotasten button { min-height: clamp(3.25rem, 8vh, 5.25rem); }
+    #formular, #sprachpanel { align-self: start; }
+    #formular { border-inline-end: 1px solid var(--linie); padding-inline-end: 0.65rem; }
+    .eingabescroller:has(#sprachpanel:not([hidden])) #formular {
+      grid-column: 1/-1; grid-row: 3; border: 0; border-top: 1px solid var(--linie); padding: 0.35rem 0 0;
+    }
+    .entwurfsaktionen { grid-column: 1/-1; grid-row: 2; display: grid; grid-template-columns: subgrid; column-gap: inherit; align-items: start; }
+    .entwurfLinks { display: flex; gap: 0.3rem; }
+    .fortsetzplatz { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+    #fortsetzen { justify-self: center; max-width: 100%; }
+    .eingabescroller:has(#kommando:not(:disabled)) #fortsetzen { grid-column: 2; }
+    .entwurfsaktionen:has(#entwurfLeeren:not([hidden])) #fortsetzen[hidden] { display: block; visibility: hidden; }
+    @media (max-width: 42rem) {
+      .fortsetzplatz { display: flex; }
+      #fortsetzen { max-width: 6rem; }
+      .eingabescroller:has(#kommando:not(:disabled)) #fortsetzen { margin-left: auto; }
+      .entwurfLinks button { min-width: 0; }
+    }
+    .entwurfsaktionen button, .loeschen, #spracheinstellungen button { background: #faf5ef; border: 1px solid var(--linie); color: var(--tinte); border-radius: 0.65rem; }
+    #eingabe, #entwurf { border-radius: 0.7rem; background: #fffaf6; border: 1px solid #a79c94; color: var(--tinte); }
+    #spracheinstellungen { grid-row: 4; align-self: end; border-top: 1px solid var(--linie); }
+    summary { color: var(--tinte); }
+    @media (min-width: 42.01rem) and (min-height: 31rem) {
+      .verlaufsleiste button, .hinzufuegen { padding: 0.55rem 1.5rem; font-size: 1rem; }
+      .eingabescroller { padding-block: 0.75rem; gap: 0.6rem 1rem; }
+      #eingabe, #entwurf { min-height: 2.75rem; }
+    }
+    @media (max-width: 42rem), (max-height: 30rem) {
+      main { padding-inline: 0.25rem; }
+      .bedienbereich { height: min(12.5rem, 47%); margin-bottom: 0; }
+      .sprachstatus { height: 2.5rem; font-size: 0.78rem; line-height: 1.15; }
+      .eingabescroller { padding-inline: 0.4rem; }
+      #zuletzt { flex-basis: 32%; }
+      #aufgaben > li::before { left: -1.55rem; }
+    }
+    @media (orientation: landscape) and (max-height: 30rem) {
+      .bedienbereich { height: 35%; }
+      .sprachstatus { height: 2rem; }
+    }
+    .texttitel { display: none; }
+    .bedienbereich:has(#sprachpanel[hidden]) .sprachstatus {
+      display: grid; grid-template-columns: minmax(0,1.35fr) minmax(0,1fr);
+      column-gap: 1rem; scrollbar-gutter: stable; line-height: 1.15;
+    }
+    .bedienbereich:has(#sprachpanel[hidden]) .texttitel { display: block; border-right: 1px solid var(--linie); }
+    .bedienbereich:has(#sprachpanel[hidden]) #sprachmeldung { grid-column: 1/-1; }
+    .sprachmuster:not([hidden]) { display: grid; grid-column: 1; grid-row: 1 / 4; align-self: start; gap: .55rem; overflow-wrap: anywhere; }
+    .sprachmuster p { margin: 0; padding: .35rem .45rem; background: #ebe8e4; color: #605d59; font-size: .78rem; line-height: 1.35; border-radius: .35rem; }
+    .sprachmuster span { display: block; }
+    #sprachpanel:has(#befehlsmuster:not([hidden])) #entwurfstitel { position: static; display: block; width: auto; height: auto; clip-path: none; margin-top: -.18rem; }
+    .bedienbereich:has(#sprachpanel:not([hidden]) #befehlsmuster:not([hidden])) .sprachstatus strong { transform: translateY(-.15rem); }
+    @media (max-width: 42rem) {
+      .bedienbereich:has(#sprachpanel[hidden]) .sprachstatus { grid-template-columns: minmax(0,1fr) 7.45rem; padding-inline: .4rem; column-gap: .45rem; }
+    }
+    /* Alle Zustände verwenden dieselben Spalten und dieselben Zeilen unter den Mikrofontasten. */
+    .weitereEingaben, #sprachpanel:not([hidden]) { display: contents; }
+    .bedienbereich { flex-shrink: 1; height: auto; max-height: none; }
+    /* Bei knapper Höhe bleibt das Raster unten verankert. Obere Aufnahmeoptionen sind scrollbar. */
+    .eingaberahmen { display: flex; flex-direction: column-reverse; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+    main { --zeilenabstand: .4rem; }
+    .eingabescroller {
+      flex: none;
+      grid-template-columns: minmax(0,.91fr) minmax(0,1.09fr);
+      grid-template-rows: auto auto auto auto auto;
+      row-gap: var(--zeilenabstand); overflow: visible; scrollbar-gutter: auto;
+    }
+    .bedienbereich:has(#sprachpanel[hidden]) .sprachstatus {
+      grid-template-columns: minmax(0,.91fr) minmax(0,1.09fr); scrollbar-gutter: auto;
+    }
+    .sprachstatus { height: auto; min-height: 2rem; overflow: visible; }
+    #befehlsmuster:not([hidden]) { grid-area: 1 / 1 / 4 / 2; position: absolute; inset: 0 0 auto; }
+    .sprachmuster.musterMass { display: none; visibility: hidden; pointer-events: none; }
+    #befehlsmuster:not([hidden]) + .musterMass { display: grid; }
+    @media (max-width: 30rem) {
+      #befehlsmuster:has(.registerbeispiel) p { padding-block: .15rem; line-height: 1.12; }
+      #befehlsmuster:has(.registerbeispiel) {
+        grid-template-rows: calc(var(--musterkopf) + var(--musterzeile)) auto;
+      }
+    }
+    .entwurfsfeld { grid-column: 2; grid-row: 1; min-width: 0; align-self: end; }
+    #sprachpanel .entwurfsfeld label {
+      position: static; width: auto; height: auto; clip-path: none; margin: 0 0 .15rem;
+    }
+    .entwurfsaktionen {
+      grid-column: 2; grid-row: 2; display: flex; flex-wrap: wrap;
+      gap: .25rem; align-self: end;
+    }
+    .entwurfLinks, .fortsetzplatz { display: contents; }
+    .entwurfsaktionen button, .entwurfsaktionen #fortsetzen {
+      min-width: 0; max-width: 100%; margin: 0; flex: 1 1 0; overflow-wrap: anywhere;
+    }
+    .mikrotasten {
+      grid-column: 2; grid-row: 3; align-self: end; grid-template-columns: repeat(2,minmax(0,1fr));
+    }
+    #formular, .eingabescroller:has(#sprachpanel:not([hidden])) #formular {
+      grid-row: 4; padding: .35rem 0 0; border: 0; border-top: 1px solid var(--linie);
+    }
+    .eingabescroller:has(#sprachpanel[hidden]) #formular {
+      position: absolute; grid-area: 4 / 1 / 5 / 2; inset: 0 0 auto;
+      transform: translateY(calc(-100% - var(--zeilenabstand)));
+    }
+    .eingabescroller:has(#sprachpanel[hidden]) { grid-template-rows: repeat(4, auto); }
+    .eingabescroller:has(#sprachpanel[hidden]) #spracheinstellungen { grid-row: 4; }
+    /* Der frei gewordene Platz liegt außerhalb der Karte. Ihr oberer Rand bleibt verankert. */
+    main:has(#sprachpanel[hidden])::after { content: ""; flex: 0 0 calc(var(--formularhoehe) + var(--zeilenabstand)); }
+    #spracheinstellungen { grid-row: 5; }
+    @media (max-width: 42rem) {
+      .entwurfsaktionen button { font-size: .75rem; padding: .25rem .12rem; }
+    }
+    /* Offen füllen die Einstellungen auch den Platz unter der Karte. Während einer
+       Aufnahme belegt das Formular eine eigene Zeile im selben Höhenbudget. */
+    main:has(#spracheinstellungen[open])::after { content: none; }
+    .bedienbereich:has(#spracheinstellungen[open]) { margin-bottom: 0; }
+    #spracheinstellungen[open] {
+      --einstellungshoehe: calc(min(18dvh, 8rem) + clamp(0px, 100cqh - 24rem, 3.25rem));
+      height: var(--einstellungshoehe); flex: none; overflow-y: auto;
+    }
+    .eingabescroller:has(#sprachpanel[hidden]) #spracheinstellungen[open] {
+      height: calc(var(--einstellungshoehe) + var(--formularhoehe) + var(--zeilenabstand));
+    }
+    @container (max-height: 24rem) and (max-width: 26rem) {
+      .kopf, .eingabescroller { padding-block: .1rem; }
+      .eingabescroller, main::after { --zeilenabstand: .1rem; }
+      .kopf h1 { white-space: nowrap; font-size: 1rem; }
+      .verlaufsleiste button { padding: .2rem; }
+      .sprachstatus { min-height: 1rem; font-size: .73rem; line-height: 1.1; }
+      .sprachstatus p, .sprachstatus strong { font-size: .7rem; }
+      .sprachmuster p { padding: .1rem .2rem; font-size: .71rem; line-height: 1.15; }
+      #befehlsmuster:has(.registerbeispiel) p { padding: .1rem .15rem; font-size: .68rem; line-height: 1.08; letter-spacing: -.02em; }
+      .sprachmuster:not([hidden]) { gap: .2rem; }
+      .entwurfsaktionen button { font-size: .7rem; line-height: 1.15; }
+      #entwurf { height: 2rem; min-height: 2rem; }
+      .mikrotasten button { min-height: 44px; padding-block: 0; }
+      #formular .hinzufuegen { min-height: 36px; }
+      .eingabescroller #formular, .eingabescroller:has(#sprachpanel:not([hidden])) #formular { padding-top: .1rem; }
+    }
+    @media (orientation: landscape) and (max-height: 30rem) {
+      .eingabescroller, main::after { --zeilenabstand: .15rem; }
+      .eingabescroller { padding-block: .2rem; }
+      .sprachstatus { min-height: 1.5rem; }
+      .mikrotasten button { min-height: 52px; padding-block: .15rem; gap: 0; font-size: .8rem; }
+      .entwurfsaktionen button { font-size: .8rem; padding-block: .15rem; }
+    }
+    #spracheinstellungen summary svg { width: 1.2em; height: 1.2em; vertical-align: -.2em; margin-right: .2em; }
+    .registerleiste { display: flex; flex: none; gap: .2rem; padding-top: .2rem; border-bottom: 1px solid var(--linie); }
+    .registerleiste button { min-height: 2.5rem; padding: .3rem 1rem; background: #ebe1d8; color: var(--tinte);
+      border: 1px solid var(--linie); border-radius: .55rem .55rem 0 0; }
+    .registerleiste button[aria-selected="true"] { background: #fffaf6; border-top: 3px solid currentColor; font-weight: 700; }
+    #registertitel[data-register="heute"] { color: #a53030; }
+    #registertitel[data-register="privat"] { color: #26633d; }
+    #registertitel[data-register="geschaeftlich"] { color: #36393d; }
+    @media (max-width: 30rem) {
+      .registerleiste button { flex: 1; padding-inline: .25rem; }
+      .kopf { flex-wrap: nowrap; }
+      .kopf h1 { white-space: normal; }
+      .verlaufsleiste button { white-space: nowrap; padding-inline: .2rem; }
+      main:has(#spracheinstellungen[open]) .liste { min-height: 3.5rem; }
+    }
+    @media (max-height: 30rem) {
+      .registerleiste button { min-height: 1.75rem; padding-block: 0; }
+    }
+    @container (max-width: 24rem) {
+      .kopf { padding-block: .15rem; }
+      .registerleiste { padding-top: 0; }
+      .registerleiste button { min-height: 2rem; padding-block: .1rem; }
+    }
+    @container (max-height: 24rem) and (max-width: 26rem) {
+      .liste { min-height: 1.5rem; }
+      .registerleiste button { min-height: 1.5rem; font-size: .85rem; }
+    }
+    @container (max-height: 30rem) and (min-width: 38rem) {
+      .registerleiste { position: absolute; top: .3rem; left: .25rem; width: 33%; }
+      .registerleiste button { flex: 1; padding-inline: .15rem; font-size: .88rem; }
+      .kopf { padding-left: 35%; min-height: 2.4rem; }
+      .kopf h1 { font-size: 1.12rem; }
+    }
+  </style>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="theme-color" content="#f7f1eb">
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+        .catch(fehler => console.error('Offline-Start nicht vorbereitet:', fehler));
+    }
+  </script>
+</head>
+<body>
+  <main>
+    <div class="registerleiste" role="tablist" aria-label="Aufgabenregister">
+      <button type="button" role="tab" id="tab-heute" aria-controls="registerinhalt" data-register="heute">Heute</button>
+      <button type="button" role="tab" id="tab-privat" aria-controls="registerinhalt" data-register="privat">Privat</button>
+      <button type="button" role="tab" id="tab-geschaeftlich" aria-controls="registerinhalt" data-register="geschaeftlich">Geschäftlich</button>
+    </div>
+    <header class="kopf">
+      <h1>Meine Aufgaben <span id="registertitel"></span></h1>
+      <div class="verlaufsleiste">
+        <button type="button" id="undo" disabled><span aria-hidden="true">↶</span> Rückgängig</button>
+        <button type="button" id="redo" disabled><span aria-hidden="true">↷</span> Vorwärts</button>
+      </div>
+    </header>
+    <div class="liste" id="registerinhalt" role="tabpanel">
+      <div id="listenfenster" role="region" aria-label="Aufgabenliste" tabindex="0">
+        <p id="leer">Deine Aufgabenliste ist leer.<small>Füge deine erste Aufgabe hinzu – per Sprache oder manuell.</small></p>
+        <!-- Der Browser nummeriert die Einträge dieser Liste automatisch. -->
+        <ol id="aufgaben" aria-label="Aufgaben"></ol>
+      </div>
+      <aside id="zuletzt" aria-labelledby="zuletztTitel" tabindex="0" hidden>
+        <h2 id="zuletztTitel">Zuletzt hinzugefügt <span id="zuletztAnzahl"></span></h2>
+        <ul id="zuletztListe"></ul>
+        <p id="zuletztLeer">Noch keine Aufgaben.</p>
+      </aside>
+    </div>
+    <footer class="bedienbereich">
+      <p id="datenfehler" role="alert" hidden></p>
+      <div class="sprachstatus" role="status">
+        <strong class="texttitel">Texteingabe</strong><strong>Sprachaufnahme</strong>
+        <p id="sprachmeldung"></p>
+        <p id="verfahren" hidden></p>
+      </div>
+      <div class="eingaberahmen"><div class="eingabescroller">
+        <div class="weitereEingaben">
+        <form id="formular">
+          <label for="eingabe">Neue Aufgabe</label>
+          <div class="eingabezeile">
+            <input id="eingabe" type="text" placeholder="Neue Aufgabe …"
+                   autocomplete="off" aria-describedby="fehler">
+            <button class="hinzufuegen" type="submit" title="Aufgabe hinzufügen"><span class="langtext">Hinzufügen</span><span class="kurztext" aria-hidden="true">+</span></button>
+          </div>
+          <p id="fehler" role="alert" hidden>Bitte gib eine Aufgabe ein.</p>
+        </form>
+        <details id="spracheinstellungen">
+          <summary><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#303438" stroke-width="1.7" stroke-linejoin="round"><path d="m9.7 2-.5 2.3-1.6.9-2.2-.7-2.3 3.9 1.7 1.6v2l-1.7 1.6 2.3 4 2.2-.7 1.6.9.5 2.3h4.6l.5-2.3 1.6-.9 2.2.7 2.3-4-1.7-1.6v-2l1.7-1.6-2.3-3.9-2.2.7-1.6-.9-.5-2.3z"/><circle cx="12" cy="11" r="3.3"/></svg> Spracheinstellungen</summary>
+          <h2>Erkennungsverfahren</h2>
+          <p id="verfahrensdetails">Beim Start einer Aufnahme prüft die App zuerst die lokalen deutschen Sprachprofile.</p>
+          <h2>Mikrofon</h2>
+          <p id="mikrofonstatus" role="status">Berechtigung wird geprüft.</p>
+          <button type="button" id="mikrofonFreigeben">Mikrofonfreigabe anfordern</button>
+          <h2>Deutsche Offline-Sprachpakete</h2>
+          <div class="sprachprofil" data-profil="command"><strong>Kurze Sprachbefehle</strong>
+            <p role="status">Noch nicht geprüft.</p><button type="button" disabled>Sprachpaket installieren</button>
+          </div>
+          <div class="sprachprofil" data-profil="dictation"><strong>Längere Diktate</strong>
+            <p role="status">Noch nicht geprüft.</p><button type="button" disabled>Sprachpaket installieren</button>
+          </div>
+          <button type="button" id="profilePruefen">Status aktualisieren</button>
+          <label><input type="checkbox" id="onlineZulassen" aria-describedby="onlineinfo"> Online-Spracherkennung erlauben</label>
+          <p id="onlineinfo">Wenn kein lokales Profil einsatzbereit ist, darf der Browser Sprache an seinen Erkennungsdienst senden. Diese Wahl gilt in diesem Browser bis zum Widerruf.</p>
+          <p id="speicherstatus" role="status"></p>
+        </details>
+        </div>
+
+        <div class="mikrotasten">
+          <button type="button" id="diktat" aria-controls="sprachpanel" aria-pressed="false">
+            <svg viewBox="0 0 60 24" aria-hidden="true"><g id="mikrozeichen" stroke-linecap="round">
+              <rect x="7" y="2" width="8" height="12" rx="4"/><path d="M4 10a7 7 0 0 0 14 0m-7 7v4m-4 0h8M28 2v20"/></g>
+              <path d="M36 6h21M36 12h21M36 18h15"/></svg>
+            <span class="langtext">Aufgabe diktieren</span><span class="kurztext" aria-hidden="true">Diktat</span>
+          </button>
+          <button type="button" id="kommando" aria-controls="sprachpanel" aria-pressed="false">
+            <svg viewBox="0 0 60 24" aria-hidden="true"><use href="#mikrozeichen"/>
+              <path d="M40 20V4m-5 5 5-5 5 5m8-5v16m-5-5 5 5 5-5"/></svg>
+            <span class="langtext">Steuerungsbefehle</span><span class="kurztext" aria-hidden="true">Befehle</span>
+          </button>
+        </div>
+        <div id="sprachpanel" hidden>
+          <div id="diktatmuster" class="sprachmuster" hidden>
+            <p><strong>Diktieren – Beispiele</strong><span>Blumen gießen auf die Eins</span><span>Staubsaugen auf die Drei</span></p>
+          </div>
+          <div id="befehlsmuster" class="sprachmuster" hidden>
+            <p><strong>Verschieben – Beispiele</strong><span>Verschiebe Aufgabe 1 auf 3</span><span>Verschiebe Aufgabe Blumengießen auf Platz 2</span><span class="registerbeispiel">Verschiebe Aufgabe 1 in Register Heute auf Platz 2.</span></p>
+            <p><strong>Löschen – Beispiele</strong><span>Lösche Aufgabe 2</span><span>Lösche Aufgabe Blumengießen</span></p>
+          </div>
+          <div class="entwurfsfeld">
+            <label for="entwurf" id="entwurfstitel">Textentwurf</label>
+            <textarea id="entwurf" rows="1" placeholder="Textentwurf"></textarea>
+          </div>
+        </div>
+        <div class="entwurfsaktionen">
+          <div class="entwurfLinks">
+          <button type="button" id="entwurfLeeren">Entwurf leeren</button>
+          <button type="button" id="aufnahmeAbbrechen">Abbrechen</button>
+          <button type="button" id="vorbereitungBeenden" hidden>Vorbereitung beenden</button>
+          <button type="button" id="sprachpaket" hidden>Deutschpaket bereitstellen</button>
+          <div id="onlinewahl" hidden>
+            <button type="button" id="sprachwahl">Spracheinstellungen öffnen</button>
+          </div>
+          </div>
+          <div class="fortsetzplatz"><button type="button" id="fortsetzen" aria-label="Aufnahme fortsetzen" hidden>Fortsetzen</button></div>
+        </div>
+
+      </div>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    // Start und Ziel sind Positionen ab 1. Die übergebene Liste bleibt erhalten.
+    function reihenfolgeNachVerschieben(liste, start, ziel) {
+      function gueltigePosition(position) {
+        return Number.isInteger(position) && position >= 1 && position <= liste.length;
+      }
+
+      if (start === ziel || !gueltigePosition(start) || !gueltigePosition(ziel)) {
+        return liste;
+      }
+
+      const reihenfolge = liste.slice();
+      const [eintrag] = reihenfolge.splice(start - 1, 1);
+      reihenfolge.splice(ziel - 1, 0, eintrag);
+      return reihenfolge;
+    }
+  </script>
+
+  <script>
+    // Zahlwörter unter hundert bilden die Bausteine für Hunderter und Tausender.
+    const einer = ["", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun"];
+    const kleineZahlwoerter = new Map();
+    const bisNeunzehn = ["eins", ...einer.slice(2), "zehn", "elf", "zwölf", "dreizehn",
+      "vierzehn", "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn"];
+    bisNeunzehn.forEach((wort, index) => kleineZahlwoerter.set(wort, index + 1));
+    const zehner = ["zwanzig", "dreißig", "vierzig", "fünfzig", "sechzig", "siebzig", "achtzig", "neunzig"];
+    zehner.forEach((wort, index) => {
+      const wert = (index + 2) * 10;
+      kleineZahlwoerter.set(wort, wert);
+      for (let ziffer = 1; ziffer <= 9; ziffer++) {
+        kleineZahlwoerter.set(einer[ziffer] + "und" + wort, wert + ziffer);
+      }
+    });
+
+    function zahlUnterTausend(wort) {
+      const teile = wort.split("hundert");
+      if (teile.length === 1) return kleineZahlwoerter.get(wort);
+      if (teile.length !== 2) return;
+      const [vor, nach] = teile;
+      const faktor = vor === "" ? 1 : einer.indexOf(vor);
+      const rest = nach === "" ? 0 : kleineZahlwoerter.get(nach);
+      if (faktor > 0 && rest !== undefined) return faktor * 100 + rest;
+    }
+
+    function positionsnummer(wort) {
+      if (/^\d+$/.test(wort)) {
+        const zahl = Number(wort);
+        if (Number.isSafeInteger(zahl) && zahl > 0) return zahl;
+        return;
+      }
+      const teile = wort.replaceAll("dreissig", "dreißig").split("tausend");
+      if (teile.length === 1) return zahlUnterTausend(teile[0]);
+      if (teile.length !== 2) return;
+      const [vor, nach] = teile;
+      // Vor „tausend“ wird aus „eins“ die Form „ein“, etwa in „eintausend“.
+      if (vor.endsWith("eins")) return;
+      const faktor = vor === "" ? 1 : zahlUnterTausend(vor.replace(/ein$/, "eins"));
+      const rest = nach === "" ? 0 : zahlUnterTausend(nach);
+      if (faktor !== undefined && rest !== undefined) return faktor * 1000 + rest;
+    }
+
+    function normalisiereBefehl(text) {
+      if (typeof text !== "string") return "";
+      return text.normalize("NFC").toLowerCase().trim().replace(/\s+/gu, " ").replace(/[.!]$/, "").trimEnd();
+    }
+
+    function liesDiktat(text, letztePosition) {
+      // Nur ein Positionszusatz am Ende gehört zur Steuerung. Der Titel behält seine Schreibweise.
+      const marker = [...text.matchAll(/(?:^|\s)auf(?:\s+(die|platz|position))?(?=\s|[.!]?$)/giu)];
+      let vorherigeAngabe = false;
+      for (const [i, m] of marker.entries()) {
+        const rest = normalisiereBefehl(text.slice(m.index + m[0].length, marker[i + 1]?.index));
+        const position = positionsnummer(rest);
+        const [erstes, zweites] = rest.split(/[\s,;/–-]+/u);
+        const beginntMitZahl = positionsnummer(erstes) !== undefined ||
+          /^(?:[+−-]?\d|null\b|minus\b|plus\b|halb\b|anderthalb\b|\p{L}*einhalb\b)/u.test(rest);
+        // „Auf die Kinder aufpassen“ und „auf die Drei warten“ sind gewöhnliche Aufgabentexte.
+        const zahlOderPlatz = beginntMitZahl || /^(platz|position)$/iu.test(m[1]);
+        const angabe = (m[1] && !rest) || (zahlOderPlatz && (!zweites || /^\d|^(oder|und|bis|komma|punkt|die)$/u.test(zweites) ||
+          positionsnummer(zweites) !== undefined));
+        if (i < marker.length - 1) {
+          vorherigeAngabe = angabe;
+          continue;
+        }
+        if (!angabe) break;
+        const titel = text.slice(0, m.index).trimEnd().replace(/,$/u, "").trimEnd();
+        if (vorherigeAngabe || !titel || /\bnicht$/iu.test(titel) || !position || position > letztePosition) return null;
+        return { text: titel, position };
+      }
+      return { text, position: letztePosition };
+    }
+
+    // Liest genau einen vollständigen Befehl und hat keinen Zugriff auf die Aufgabenliste.
+    function parseVerschiebebefehl(text) {
+      let satz = normalisiereBefehl(text);
+      if (satz.startsWith("verschiebe ")) satz = satz.slice("verschiebe ".length);
+      else satz = satz.replace(/ verschieben$/, "");
+
+      const treffer = /^(?:(?:aufgabe(?: nummer)?|nummer) )?(\S+) auf (?:(?:platz|position) )?(\S+)$/.exec(satz);
+      if (!treffer) return null;
+      const start = positionsnummer(treffer[1]);
+      const ziel = positionsnummer(treffer[2]);
+      if (start === undefined || ziel === undefined) return null;
+      return { start, ziel };
+    }
+  </script>
+
+  <script>
+    // Ein Snapshot enthält alle Aufgaben in Listenreihenfolge. Ein einzelnes setItem
+    // ersetzt ihn vollständig oder lässt bei einem Fehler den alten Stand intakt.
+    function neuerBestand(heute = []) {
+      return { version: 2, listen: { heute, privat: [], geschaeftlich: [] } };
+    }
+
+    function lokalerAufgabenspeicher() {
+      const schluessel = "todo.aufgaben";
+      const v1Sicherung = "todo.aufgaben.sicherung.v1";
+      let migrationAusstehend = false;
+      let gelesen = false;
+      let letzterRohwert;
+      // LocalStorage bietet kein atomares Vergleichen und Schreiben über Tabs hinweg.
+      // Eine originweite Schreibsperre hält den Vergleich mit dem geladenen Stand gültig.
+      let freigeben;
+      let bereit;
+      function schreibrechtAnfordern() {
+        if (!navigator.locks) return;
+        bereit = new Promise(resolve => {
+          navigator.locks.request(schluessel, { ifAvailable: true }, sperre => {
+            resolve();
+            if (sperre) return new Promise(ende => { freigeben = ende; });
+          }).catch(resolve);
+        });
+      }
+      schreibrechtAnfordern();
+      window.addEventListener("pagehide", () => {
+        freigeben?.();
+        freigeben = null;
+      });
+      window.addEventListener("pageshow", event => {
+        if (event.persisted) schreibrechtAnfordern();
+      });
+      function pruefeEintraege(listen) {
+        const ids = new Set(), folgen = new Set();
+        const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+        for (const liste of listen) for (const a of liste) {
+          if (!a || typeof a.id !== "string" || !uuid.test(a.id) || ids.has(a.id) ||
+              !Number.isSafeInteger(a.folge) || a.folge < 1 || folgen.has(a.folge) ||
+              typeof a.text !== "string" || !a.text.trim()) throw new Error("Ungültiger Aufgabeneintrag");
+          ids.add(a.id);
+          folgen.add(a.folge);
+        }
+      }
+      function pruefen(daten) {
+        const listen = daten?.listen;
+        if (daten?.version !== 2 || !listen || Object.keys(listen).length !== 3 ||
+            !["heute", "privat", "geschaeftlich"].every(name => Array.isArray(listen[name])))
+          throw new Error("Unbekanntes Datenformat");
+        pruefeEintraege(Object.values(listen));
+      }
+      return {
+        bereit: () => bereit,
+        laden() {
+          letzterRohwert = localStorage.getItem(schluessel);
+          let daten = letzterRohwert === null ? neuerBestand() : JSON.parse(letzterRohwert);
+          const migration = daten?.version === 1;
+          if (migration) {
+            if (!Array.isArray(daten.aufgaben)) throw new Error("Ungültiger Altbestand");
+            daten = neuerBestand(daten.aufgaben);
+          }
+          pruefen(daten);
+          migrationAusstehend = migration;
+          gelesen = true;
+          return { daten, migration };
+        },
+        speichern(daten) {
+          if (!gelesen) throw new Error("Der gespeicherte Bestand konnte nicht geladen werden.");
+          if (!navigator.locks) throw new Error("Dieser Browser unterstützt keinen sicheren Schreibzugriff.");
+          if (!freigeben) throw new Error("Schreibzugriff nicht verfügbar. Schließe andere App-Fenster und lade die App neu.");
+          if (localStorage.getItem(schluessel) !== letzterRohwert)
+            throw new Error("Der Bestand wurde anderweitig geändert. Bitte lade die App neu.");
+          pruefen(daten);
+          const neu = JSON.stringify(daten);
+          if (migrationAusstehend) {
+            if (localStorage.getItem(v1Sicherung) === null)
+              localStorage.setItem(v1Sicherung, letzterRohwert);
+            if (localStorage.getItem(v1Sicherung) !== letzterRohwert)
+              throw new Error("Die V1-Sicherung stimmt nicht mit dem Altbestand überein. Die Migration wurde angehalten.");
+          }
+          localStorage.setItem(schluessel, neu);
+          letzterRohwert = neu;
+          migrationAusstehend = false;
+        }
+      };
+    }
+  </script>
+  <script>
+    const speicher = lokalerAufgabenspeicher();
+    const datenfehler = document.getElementById("datenfehler");
+    const formular = document.getElementById("formular");
+    // Die bisherigen Beispiele bestimmen weiterhin die gemeinsamen Rasterzeilen.
+    const befehlsmuster = document.getElementById("befehlsmuster");
+    const musterMass = befehlsmuster.cloneNode(true);
+    musterMass.removeAttribute("id");
+    musterMass.hidden = false;
+    musterMass.inert = true;
+    musterMass.classList.add("musterMass");
+    musterMass.querySelector(".registerbeispiel").remove();
+    befehlsmuster.after(musterMass);
+    const musterkopf = musterMass.firstElementChild;
+    new ResizeObserver(() => {
+      const hoehe = musterkopf.getBoundingClientRect().height;
+      if (!hoehe) return;
+      befehlsmuster.style.setProperty("--musterkopf", hoehe + "px");
+      befehlsmuster.style.setProperty("--musterzeile", getComputedStyle(musterkopf).lineHeight);
+    }).observe(musterkopf);
+    const eingabe = document.getElementById("eingabe");
+    const aufgaben = document.getElementById("aufgaben");
+    const listenfenster = document.getElementById("listenfenster");
+    const fehler = document.getElementById("fehler");
+    const leer = document.getElementById("leer");
+    const undo = document.getElementById("undo");
+    const redo = document.getElementById("redo");
+    const zuletzt = document.getElementById("zuletzt");
+    const zuletztListe = document.getElementById("zuletztListe");
+    const zuletztLeer = document.getElementById("zuletztLeer");
+    let bestand = neuerBestand();
+    let aktivesRegister = "privat";
+    const registertasten = Array.from(document.querySelectorAll('.registerleiste [role="tab"]'));
+    function waehleRegister(name, beimZiehen = false) {
+      if (!beimZiehen) beendeZug();
+      aktivesRegister = name;
+      for (const taste of registertasten) {
+        const aktiv = taste.dataset.register === name;
+        taste.setAttribute("aria-selected", String(aktiv));
+        taste.tabIndex = aktiv ? 0 : -1;
+        if (aktiv) {
+          const titel = document.getElementById("registertitel");
+          titel.textContent = taste.textContent;
+          titel.dataset.register = name;
+          document.getElementById("registerinhalt").setAttribute("aria-labelledby", taste.id);
+        }
+      }
+      zeigeBestand(bestand);
+      listenfenster.scrollTop = 0;
+      aktualisiereListenstatus();
+    }
+    registertasten.forEach((taste, i) => {
+      taste.addEventListener("click", () => {
+        if (aktivesRegister !== taste.dataset.register) waehleRegister(taste.dataset.register);
+      });
+      taste.addEventListener("keydown", event => {
+        const n = registertasten.length;
+        const ziel = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[event.key];
+        if (ziel === undefined) return;
+        event.preventDefault();
+        registertasten[ziel].focus();
+        registertasten[ziel].click();
+      });
+    });
+    const zeilen = new WeakMap();
+    let letzteFolgenummer = 0;
+
+    const verlauf = [];
+    const verlaufslimit = 20;
+    // Die ersten „stand“ Aktionen sind ausgeführt, die übrigen wiederholbar.
+    let stand = 0;
+
+    function aktualisiereZuletzt() {
+      if (zuletzt.hidden) return;
+      const neueste = bestand.listen[aktivesRegister].slice().sort((a, b) => a.folge - b.folge).slice(-5);
+      zuletztListe.replaceChildren(...neueste.map(aufgabe => {
+        const zeile = document.createElement("li");
+        zeile.textContent = aufgabe.text;
+        return zeile;
+      }));
+      zuletztLeer.hidden = neueste.length > 0;
+      document.getElementById("zuletztAnzahl").textContent = "(" + neueste.length + "/5)";
+    }
+
+    function zeigeZuletzt(anzeigen) {
+      if (anzeigen === !zuletzt.hidden) return;
+      // Bei einer anderen Listenbreite können lange Aufgaben über mehr oder weniger Zeilen laufen.
+      const oben = listenfenster.getBoundingClientRect().top;
+      const lesezeile = listenfenster.scrollTop > 0
+        ? Array.from(aufgaben.children).find(zeile => zeile.getBoundingClientRect().bottom > oben)
+        : null;
+      const versatz = lesezeile ? oben - lesezeile.getBoundingClientRect().top : 0;
+      zuletzt.hidden = !anzeigen;
+      if (anzeigen) {
+        aktualisiereZuletzt();
+        zuletzt.scrollTop = 0;
+      }
+      if (lesezeile) {
+        const rand = lesezeile.getBoundingClientRect();
+        listenfenster.scrollTop += rand.top - oben + Math.min(versatz, rand.height - 1);
+      }
+    }
+
+    function aktualisiereListenstatus() {
+      leer.hidden = aufgaben.childElementCount > 0;
+      undo.disabled = stand === 0;
+      redo.disabled = stand === verlauf.length;
+      aktualisiereZuletzt();
+    }
+
+    function zeigeBestand(daten) {
+      bestand = daten;
+      const liste = bestand.listen[aktivesRegister];
+      for (const [i, aufgabe] of liste.entries()) {
+        let zeile = zeilen.get(aufgabe);
+        if (!zeile) {
+          zeile = erstelleZeile(aufgabe);
+          zeilen.set(aufgabe, zeile);
+        }
+        const bisher = aufgaben.children[i];
+        if (bisher !== zeile) aufgaben.insertBefore(zeile, bisher ?? null);
+      }
+      while (aufgaben.childElementCount > liste.length) aufgaben.lastElementChild.remove();
+    }
+
+    function gespeichertAusfuehren(daten) {
+      beendeZug();
+      try {
+        speicher.speichern(daten);
+      } catch (fehler) {
+        datenfehler.textContent = "Änderung nicht gespeichert. " + fehler.message;
+        datenfehler.hidden = false;
+        return false;
+      }
+      zeigeBestand(daten);
+      datenfehler.hidden = true;
+      return true;
+    }
+
+    function aenderungAusfuehren(listen) {
+      const rueckwaerts = bestand;
+      const vorwaerts = { ...bestand, listen: { ...bestand.listen, ...listen } };
+      if (!gespeichertAusfuehren(vorwaerts)) return false;
+      verlauf.splice(stand);
+      verlauf.push({ vorwaerts, rueckwaerts });
+      if (verlauf.length > verlaufslimit) verlauf.shift();
+      stand = verlauf.length;
+      aktualisiereListenstatus();
+      return true;
+    }
+
+    function rueckgaengig() {
+      if (stand === 0) return false;
+      const aktion = verlauf[stand - 1];
+      if (!gespeichertAusfuehren(aktion.rueckwaerts)) return false;
+      stand--;
+      aktualisiereListenstatus();
+      return true;
+    }
+
+    function wiederholen() {
+      if (stand === verlauf.length) return false;
+      const aktion = verlauf[stand];
+      if (!gespeichertAusfuehren(aktion.vorwaerts)) return false;
+      stand++;
+      aktualisiereListenstatus();
+      return true;
+    }
+
+    undo.addEventListener("click", rueckgaengig);
+    redo.addEventListener("click", wiederholen);
+
+    function aufgabeVerschieben(start, ziel, quelle = aktivesRegister, zielregister = aktivesRegister) {
+      const bisher = bestand.listen[quelle];
+      if (quelle !== zielregister) {
+        const ankunft = bestand.listen[zielregister].slice();
+        if (!Number.isInteger(start) || start < 1 || start > bisher.length ||
+            !Number.isInteger(ziel) || ziel < 1 || ziel > ankunft.length + 1) return false;
+        const abgang = bisher.slice();
+        const [aufgabe] = abgang.splice(start - 1, 1);
+        ankunft.splice(ziel - 1, 0, aufgabe);
+        return aenderungAusfuehren({ [quelle]: abgang, [zielregister]: ankunft });
+      }
+      const danach = reihenfolgeNachVerschieben(bisher, start, ziel);
+      if (danach === bisher) return false;
+
+      return aenderungAusfuehren({ [quelle]: danach });
+    }
+
+    function verschiebebefehlAusfuehren(text) {
+      const befehl = parseVerschiebebefehl(text);
+      return befehl !== null && aufgabeVerschieben(befehl.start, befehl.ziel);
+    }
+
+    function befehlAusfuehren(text) {
+      const satz = normalisiereBefehl(text);
+      const wechsel = /^verschiebe aufgabe (\S+) in register (heute|privat|geschäftlich)(?: auf platz (\S+))?$/.exec(satz);
+      if (wechsel) {
+        const register = wechsel[2] === "geschäftlich" ? "geschaeftlich" : wechsel[2];
+        const ende = bestand.listen[register].length + (aktivesRegister === register ? 0 : 1);
+        return aufgabeVerschieben(positionsnummer(wechsel[1]), wechsel[3] ? positionsnummer(wechsel[3]) : ende,
+          aktivesRegister, register);
+      }
+      switch (satz) {
+        case "rückgängig":
+        case "schritt zurück": return rueckgaengig();
+        case "wiederholen":
+        case "vorwärts":
+        case "schritt vor": return wiederholen();
+      }
+      const loeschen = /^lösche (?:aufgabe |nummer )?(\S+)$/.exec(satz)
+        ?? /^(?:aufgabe |nummer )(\S+) löschen$/.exec(satz);
+      const bewegen = /^verschiebe aufgabe (.+?) auf platz (\S+)$/.exec(satz);
+      const entfernen = /^lösche aufgabe (.+)$/.exec(satz);
+      const name = (bewegen || entfernen)?.[1];
+      if (name) {
+        const zeilen = Array.from(aufgaben.children);
+        const treffer = zeilen.filter(zeile => normalisiereBefehl(zeile.querySelector(".aufgabe span").textContent) === name);
+        if (treffer.length) {
+          if (treffer.length !== 1 || /^[+-]?\d+(?:[.,]\d+)?$/.test(name) || positionsnummer(name) !== undefined || /\b(?:nicht|oder|auf platz|und dann)\b/.test(name)) return false;
+          return bewegen ? aufgabeVerschieben(zeilen.indexOf(treffer[0]) + 1, positionsnummer(bewegen[2])) : aufgabeLoeschen(treffer[0]);
+        }
+      }
+      if (loeschen) return aufgabeLoeschen(aufgaben.children[positionsnummer(loeschen[1]) - 1]);
+      return verschiebebefehlAusfuehren(text);
+    }
+
+    let zug = null;
+
+    function positionVon(eintrag) {
+      return Array.from(aufgaben.children).indexOf(eintrag) + 1;
+    }
+
+    function zeigeZiel() {
+      // Der Griff empfängt Zeigerereignisse auch außerhalb der Liste.
+      // Das Element unter dem Finger oder Mauszeiger bestimmt die tatsächliche Zielzeile.
+      const element = document.elementFromPoint(zug.x, zug.y);
+      const register = element?.closest('.registerleiste [role="tab"]')?.dataset.register;
+      if (register && register !== aktivesRegister) waehleRegister(register, true);
+      const fremd = zug.register !== aktivesRegister;
+      let ziel = element?.closest("#aufgaben > li");
+      if (fremd && !ziel && listenfenster.contains(element)) {
+        ziel = Array.from(aufgaben.children).find(zeile => zeile.getBoundingClientRect().bottom >= zug.y)
+          ?? aufgaben.lastElementChild;
+      }
+      if (zug.ziel !== ziel) zug.ziel?.removeAttribute("data-ablage");
+      zug.ziel = ziel;
+      zug.position = 0;
+      if (ziel && ziel !== zug.quelle) {
+        const position = positionVon(ziel);
+        const rand = ziel.getBoundingClientRect();
+        const davor = fremd ? zug.y < rand.top + rand.height / 2 : position < zug.start;
+        ziel.dataset.ablage = davor ? "vor" : "nach";
+        zug.position = position + (fremd && !davor ? 1 : 0);
+      } else if (fremd && listenfenster.contains(element)) {
+        zug.position = 1;
+      }
+    }
+
+    function scrolleAmRand() {
+      zug.frame = 0;
+      const { x, y } = zug;
+      const bereich = listenfenster.getBoundingClientRect();
+      if (x < bereich.left || x > bereich.right || y < bereich.top || y >= bereich.bottom) return;
+      const rand = Math.min(48, bereich.height / 3);
+      const schritt = Math.max(0, y - (bereich.bottom - rand)) - Math.max(0, bereich.top + rand - y);
+      if (!schritt) return;
+      const vorher = listenfenster.scrollTop;
+      listenfenster.scrollTop += Math.sign(schritt) * Math.ceil(Math.abs(schritt) / 4);
+      if (listenfenster.scrollTop !== vorher) {
+        zeigeZiel();
+        zug.frame = requestAnimationFrame(scrolleAmRand);
+      }
+    }
+
+    function beendeZug() {
+      if (!zug) return;
+      const { quelle, ziel, id, frame } = zug;
+      zug = null;
+      cancelAnimationFrame(frame);
+      quelle.classList.remove("wird-gezogen");
+      ziel?.removeAttribute("data-ablage");
+      if (aufgaben.hasPointerCapture(id)) aufgaben.releasePointerCapture(id);
+    }
+
+    aufgaben.addEventListener("pointerdown", (ereignis) => {
+      const griff = ereignis.target.closest(".ziehgriff");
+      if (!griff || zug || !ereignis.isPrimary || ereignis.button !== 0) return;
+      ereignis.preventDefault();
+      griff.focus({ preventScroll: true });
+      const quelle = griff.closest("li");
+      zug = { id: ereignis.pointerId, register: aktivesRegister, start: positionVon(quelle), quelle, ziel: null, frame: 0,
+        x: ereignis.clientX, y: ereignis.clientY };
+      aufgaben.setPointerCapture(zug.id);
+      quelle.classList.add("wird-gezogen");
+      zeigeZiel();
+    });
+
+    aufgaben.addEventListener("pointermove", (ereignis) => {
+      if (zug?.id !== ereignis.pointerId) return;
+      zug.x = ereignis.clientX;
+      zug.y = ereignis.clientY;
+      zeigeZiel();
+      if (!zug.frame) zug.frame = requestAnimationFrame(scrolleAmRand);
+    });
+
+    aufgaben.addEventListener("pointerup", (ereignis) => {
+      if (zug?.id !== ereignis.pointerId) return;
+      zug.x = ereignis.clientX;
+      zug.y = ereignis.clientY;
+      zeigeZiel();
+      const { start, register, position } = zug;
+      beendeZug();
+      if (position) aufgabeVerschieben(start, position, register, aktivesRegister);
+    });
+
+    for (const typ of ["pointercancel", "lostpointercapture"]) {
+      document.addEventListener(typ, (ereignis) => {
+        if (zug?.id === ereignis.pointerId) beendeZug();
+      });
+    }
+    window.addEventListener("blur", beendeZug);
+    document.addEventListener("keydown", (ereignis) => {
+      if (ereignis.key === "Escape") beendeZug();
+    });
+
+    aufgaben.addEventListener("keydown", (ereignis) => {
+      const griff = ereignis.target.closest(".ziehgriff");
+      if (!griff || zug || !["ArrowUp", "ArrowDown"].includes(ereignis.key)) return;
+      ereignis.preventDefault();
+      const start = positionVon(griff.closest("li"));
+      if (aufgabeVerschieben(start, start + (ereignis.key === "ArrowUp" ? -1 : 1))) griff.focus();
+    });
+
+    eingabe.addEventListener("focus", () => zeigeZuletzt(true));
+    eingabe.addEventListener("click", () => zeigeZuletzt(true));
+    // Beim Klick auf eine Listenzeile darf sich das Ziel nicht zwischen Drücken und Loslassen verschieben.
+    let listenzeiger = null;
+    listenfenster.addEventListener("pointerdown", event => {
+      if (event.isPrimary && !zuletzt.hidden) listenzeiger = event.pointerId;
+    }, true);
+    function beendeListenzeiger(event) {
+      if (listenzeiger === null || (event.type !== "blur" && listenzeiger !== event.pointerId)) return;
+      listenzeiger = null;
+      requestAnimationFrame(() => {
+        if (document.activeElement !== eingabe && !zuletzt.contains(document.activeElement)) {
+          zeigeZuletzt(sitzung?.modus === "diktat");
+        }
+      });
+    }
+    window.addEventListener("pointerup", beendeListenzeiger);
+    window.addEventListener("pointercancel", beendeListenzeiger);
+    window.addEventListener("blur", beendeListenzeiger);
+    function verlasseEingabe(event) {
+      if (listenzeiger === null && event.relatedTarget !== eingabe && !zuletzt.contains(event.relatedTarget)) {
+        zeigeZuletzt(sitzung?.modus === "diktat");
+      }
+    }
+    eingabe.addEventListener("blur", verlasseEingabe);
+    zuletzt.addEventListener("focusout", verlasseEingabe);
+    eingabe.addEventListener("keydown", event => {
+      if (event.key === "Escape" && !event.isComposing) eingabe.blur();
+    });
+    eingabe.addEventListener("input", () => {
+      zeigeZuletzt(true);
+      fehler.hidden = true;
+      eingabe.removeAttribute("aria-invalid");
+    });
+
+    formular.addEventListener("submit", (ereignis) => {
+      ereignis.preventDefault();
+      const text = eingabe.value.trim();
+      if (text === "") {
+        fehler.hidden = false;
+        eingabe.setAttribute("aria-invalid", "true");
+        eingabe.focus();
+        zeigeZuletzt(true);
+        return;
+      }
+
+      if (!aufgabeHinzufuegen(text)) return;
+      eingabe.value = "";
+      eingabe.focus();
+      zeigeZuletzt(sitzung?.modus === "diktat");
+    });
+
+    function aufgabeLoeschen(eintrag) {
+      if (eintrag?.parentElement !== aufgaben) return false;
+      return aenderungAusfuehren({ [aktivesRegister]: bestand.listen[aktivesRegister].filter(a => zeilen.get(a) !== eintrag) });
+    }
+
+    function aufgabeHinzufuegen(text, position = bestand.listen[aktivesRegister].length + 1) {
+      text = text.trim();
+      if (!text || !Number.isInteger(position) || position < 1 || position > bestand.listen[aktivesRegister].length + 1) return false;
+      const liste = bestand.listen[aktivesRegister].slice();
+      liste.splice(position - 1, 0, { text, id: crypto.randomUUID(), folge: letzteFolgenummer + 1 });
+      const gespeichert = aenderungAusfuehren({ [aktivesRegister]: liste });
+      if (gespeichert) letzteFolgenummer++;
+      return gespeichert;
+    }
+
+    function erstelleZeile(daten) {
+      const { text } = daten;
+      const eintrag = document.createElement("li");
+      const zeile = document.createElement("div");
+      zeile.className = "aufgabe";
+      const griff = document.createElement("button");
+      griff.type = "button";
+      griff.className = "ziehgriff";
+      griff.title = "Zum Verschieben ziehen oder die Pfeiltasten ↑ und ↓ verwenden";
+      griff.setAttribute("aria-label", "Aufgabe verschieben: " + text);
+      const beschriftung = document.createElement("span");
+      beschriftung.textContent = text;
+
+      const loeschen = document.createElement("button");
+      loeschen.type = "button";
+      loeschen.className = "loeschen";
+      loeschen.textContent = "Löschen";
+      loeschen.setAttribute("aria-label", "Aufgabe löschen: " + text);
+      loeschen.addEventListener("click", () => {
+        aufgabeLoeschen(eintrag);
+        eingabe.focus();
+        zeigeZuletzt(sitzung?.modus === "diktat");
+      });
+
+      zeile.append(griff, beschriftung, loeschen);
+      eintrag.append(zeile);
+      return eintrag;
+    }
+
+    try {
+      const { daten, migration } = speicher.laden();
+      bestand = daten;
+      waehleRegister(daten.listen.heute.length ? "heute" : "privat");
+      for (const liste of Object.values(daten.listen)) {
+        for (const a of liste) letzteFolgenummer = Math.max(letzteFolgenummer, a.folge);
+      }
+      if (migration) {
+        Promise.resolve(speicher.bereit()).then(() => {
+          if (bestand === daten) gespeichertAusfuehren(daten);
+        });
+      }
+      aktualisiereListenstatus();
+    } catch {
+      waehleRegister("privat");
+      datenfehler.textContent = "Aufgaben konnten nicht geladen werden. Die gespeicherten Daten bleiben geschützt. Prüfe die Website-Daten und die Speicherfreigabe.";
+      datenfehler.hidden = false;
+    }
+  </script>
+  <script>
+    // Der Adapter kapselt Sprachpakete, Betriebsart und die native Erkennungsinstanz.
+    function browserSprachdienst(modus) {
+      const API = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const bevorzugt = modus === "diktat" ? "dictation" : "command";
+      let qualitaet = bevorzugt;
+      const optionen = profil => ({ langs: ["de-DE"], processLocally: true, quality: profil });
+      async function profilstatus(profil) {
+        if (typeof API?.available !== "function" || !("processLocally" in new API())) return "unavailable";
+        return API.available(optionen(profil));
+      }
+      return {
+        vorhanden: Boolean(API),
+        installierbar: typeof API?.install === "function",
+        profilstatus,
+        get kurzprofil() { return modus === "diktat" && qualitaet === "command"; },
+        async lokalstatus() {
+          qualitaet = bevorzugt;
+          const status = await profilstatus(bevorzugt).catch(() => "prueffehler");
+          if (status === "available" || bevorzugt === "command") return status;
+          const kurz = await profilstatus("command").catch(() => "prueffehler");
+          const keinDiktat = status === "unavailable" || status === "prueffehler";
+          if (kurz === "available" || (keinDiktat && ["downloadable", "downloading"].includes(kurz))) {
+            qualitaet = "command";
+            return kurz;
+          }
+          return status;
+        },
+        installieren(profil = qualitaet) { return API.install(optionen(profil)); },
+        erzeugen(lokal) {
+          const erkennung = new API();
+          if (lokal && !("processLocally" in erkennung)) throw new Error("Lokale Erkennung fehlt.");
+          if ("processLocally" in erkennung) erkennung.processLocally = lokal;
+          if (lokal && erkennung.processLocally !== true) throw new Error("Lokale Verarbeitung nicht möglich.");
+          erkennung.lang = "de-DE";
+          if ("quality" in erkennung) erkennung.quality = qualitaet;
+          erkennung.continuous = true;
+          erkennung.interimResults = true;
+          return erkennung;
+        },
+      };
+    }
+
+    const sprachelement = id => document.getElementById(id);
+    const entwurf = sprachelement("entwurf");
+    const sprachmeldung = sprachelement("sprachmeldung");
+    const verfahren = sprachelement("verfahren");
+    const verfahrensdetails = sprachelement("verfahrensdetails");
+    const mikrotasten = document.querySelectorAll(".mikrotasten button");
+    let sitzung = null;
+    const einstellungen = sprachelement("spracheinstellungen");
+    const onlineOption = sprachelement("onlineZulassen");
+    const onlineSchluessel = "todo.sprache.onlineErlaubt";
+    let onlineLokalGesperrt = false;
+
+    // Manche Bildschirmtastaturen verkleinern nur den sichtbaren Teil der Seite.
+    function passeSichthoeheAn() {
+      const sicht = window.visualViewport;
+      if (!sicht || Math.abs(sicht.scale - 1) > 0.01) return;
+      const stil = document.documentElement.style;
+      stil.setProperty("--sichtbare-hoehe", sicht.height + "px");
+      stil.setProperty("--sichtbarer-anfang", sicht.offsetTop + "px");
+    }
+    window.visualViewport?.addEventListener("resize", passeSichthoeheAn);
+    window.visualViewport?.addEventListener("scroll", passeSichthoeheAn);
+    passeSichthoeheAn();
+
+    // Das gerade bearbeitete Feld bei geöffneter Tastatur im Eingabebereich halten.
+    const eingabescroller = document.querySelector(".eingabescroller");
+    new ResizeObserver(() => {
+      document.documentElement.style.setProperty("--formularhoehe", formular.getBoundingClientRect().height + "px");
+    }).observe(formular, { box: "border-box" });
+    new ResizeObserver(() => {
+      const feld = document.activeElement;
+      if (!feld?.matches('input[type="text"], textarea') || !eingabescroller.contains(feld)) return;
+      const sichtbar = eingabescroller.getBoundingClientRect();
+      const feldrand = feld.getBoundingClientRect();
+      if (feldrand.bottom > sichtbar.bottom) eingabescroller.scrollTop += feldrand.bottom - sichtbar.bottom;
+      else if (feldrand.top < sichtbar.top) eingabescroller.scrollTop += feldrand.top - sichtbar.top;
+    }).observe(eingabescroller);
+
+    let diktatAnker = null;
+    function zeigeListenende() {
+      listenfenster.scrollTop = listenfenster.scrollHeight;
+      diktatAnker = listenfenster.scrollTop;
+    }
+    new ResizeObserver(() => {
+      if (diktatAnker === null) return;
+      // Beim Lesen älterer Aufgaben löst sich der Anker. Auch der Entwurf darf die Höhe ändern.
+      const maximal = listenfenster.scrollHeight - listenfenster.clientHeight;
+      if (listenfenster.scrollTop >= Math.min(diktatAnker, maximal) - 1) zeigeListenende();
+      else diktatAnker = null;
+    }).observe(listenfenster);
+
+    function onlineErlaubt() {
+      try { return !onlineLokalGesperrt && localStorage.getItem(onlineSchluessel) === "ja"; }
+      catch { return false; }
+    }
+
+    function onlineEinstellungAnzeigen() {
+      onlineOption.checked = onlineErlaubt();
+      if (!onlineOption.checked && sitzung?.lokal === false && ["aufnahme", "startet"].includes(sitzung.phase)) {
+        sitzung.onlineAlternative = true;
+        pausiere(sitzung, "Online-Freigabe widerrufen. Die Online-Aufnahme wurde beendet.");
+      }
+      sprachansicht();
+    }
+    onlineOption.addEventListener("change", () => {
+      try {
+        if (onlineOption.checked) localStorage.setItem(onlineSchluessel, "ja");
+        else localStorage.removeItem(onlineSchluessel);
+        onlineLokalGesperrt = false;
+        sprachelement("speicherstatus").textContent = onlineOption.checked ? "Online-Freigabe gespeichert." : "Online-Freigabe widerrufen.";
+      } catch {
+        onlineLokalGesperrt = true;
+        sprachelement("speicherstatus").textContent = "Online ist hier ausgeschaltet. Speichern fehlgeschlagen. Für einen dauerhaften Widerruf lösche die Website-Daten in Chrome.";
+      }
+      onlineEinstellungAnzeigen();
+    });
+    window.addEventListener("storage", event => {
+      if (event.key === onlineSchluessel || event.key === null) onlineEinstellungAnzeigen();
+    });
+    window.addEventListener("pageshow", onlineEinstellungAnzeigen);
+
+    const paketStatus = {
+      available: "Lokal einsatzbereit.",
+      downloadable: "Zur Installation verfügbar.",
+      downloading: "Das Sprachpaket wird heruntergeladen.",
+      unavailable: "Dieses deutsche Sprachprofil ist in diesem Browser nicht verfügbar.",
+    };
+    const profilPruefungen = [];
+    for (const zeile of document.querySelectorAll("[data-profil]")) {
+      const profil = zeile.dataset.profil;
+      const statusfeld = zeile.querySelector("p");
+      const taste = zeile.querySelector("button");
+      let abfrage = 0;
+      let installiertGerade = false;
+      async function pruefen() {
+        if (installiertGerade) return;
+        const id = ++abfrage;
+        const dienst = browserSprachdienst(profil === "command" ? "kommando" : "diktat");
+        taste.disabled = true;
+        statusfeld.textContent = "Wird geprüft …";
+        try {
+          const status = await dienst.profilstatus(profil);
+          if (abfrage !== id) return;
+          statusfeld.textContent = paketStatus[status] ?? "Der Browser meldet keinen eindeutigen Profilstatus.";
+          if (status === "downloadable" && !dienst.installierbar) statusfeld.textContent += " Dieser Browser bietet hier keine Installation an.";
+          taste.disabled = status !== "downloadable" || !dienst.installierbar;
+        } catch {
+          if (abfrage === id) statusfeld.textContent = "Der Browser konnte dieses Profil nicht prüfen.";
+        }
+      }
+      profilPruefungen.push(pruefen);
+      taste.addEventListener("click", async () => {
+        if (taste.disabled || installiertGerade) return;
+        ++abfrage;
+        installiertGerade = true;
+        taste.disabled = true;
+        statusfeld.textContent = "Installation läuft …";
+        let bereit;
+        try { bereit = await browserSprachdienst(profil === "command" ? "kommando" : "diktat").installieren(profil); }
+        catch { bereit = false; }
+        installiertGerade = false;
+        if (bereit) profileAktualisieren();
+        else {
+          statusfeld.textContent = "Installation fehlgeschlagen. Prüfe die Internetverbindung und versuche es erneut.";
+          taste.disabled = false;
+        }
+      });
+    }
+    function profileAktualisieren() {
+      for (const pruefen of profilPruefungen) pruefen();
+    }
+    sprachelement("profilePruefen").addEventListener("click", profileAktualisieren);
+
+    const mikrofonstatus = sprachelement("mikrofonstatus");
+    let mikrofonrecht;
+    async function mikrofonstatusPruefen() {
+      try {
+        mikrofonrecht = await navigator.permissions.query({ name: "microphone" });
+        const anzeigen = () => {
+          const meldungen = { granted: "Mikrofonzugriff in Chrome zugelassen.",
+            denied: "Mikrofonzugriff blockiert. Prüfe die Website-Einstellungen und die Mikrofonfreigabe von Windows.",
+            prompt: "Chrome fragt bei der Freigabe nach. Für weitere Besuche „Beim Besuch der Website zulassen“ wählen." };
+          mikrofonstatus.textContent = meldungen[mikrofonrecht.state];
+        };
+        mikrofonrecht.onchange = anzeigen;
+        anzeigen();
+      } catch { mikrofonstatus.textContent = "Den Freigabestatus findest du in den Website-Einstellungen des Browsers."; }
+    }
+    sprachelement("mikrofonFreigeben").addEventListener("click", async event => {
+      const taste = event.currentTarget;
+      taste.disabled = true;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        for (const spur of stream.getTracks()) spur.stop();
+        await mikrofonstatusPruefen();
+      } catch (fehler) {
+        mikrofonstatus.textContent = fehler.name === "NotAllowedError"
+          ? "Mikrofon nicht freigegeben. Öffne links neben der Adresse die Website-Einstellungen und prüfe „Mikrofon“."
+          : "Mikrofon nicht erreichbar. Prüfe das Eingabegerät, die Systemeinstellungen und die Localhost-Adresse.";
+      } finally { taste.disabled = false; }
+    });
+    einstellungen.addEventListener("toggle", () => {
+      if (einstellungen.open) {
+        onlineEinstellungAnzeigen();
+        mikrofonstatusPruefen();
+        profileAktualisieren();
+      }
+    });
+
+    function sprachansicht() {
+      const phase = sitzung?.phase;
+      const entwurfAktiv = phase === "aufnahme" || phase === "pause";
+      sprachelement("entwurfLeeren").hidden = !entwurfAktiv;
+      sprachelement("aufnahmeAbbrechen").hidden = !entwurfAktiv;
+      sprachelement("vorbereitungBeenden").hidden = !sitzung || entwurfAktiv;
+      sprachelement("sprachpanel").hidden = !sitzung;
+      verfahren.hidden = !sitzung;
+      for (const taste of mikrotasten) {
+        const gewaehlt = sitzung?.modus === taste.id;
+        taste.dataset.pausiert = String(gewaehlt && phase === "pause");
+        taste.disabled = Boolean(sitzung) && (!gewaehlt || ["pruefen", "wahl", "paket"].includes(phase));
+        taste.setAttribute("aria-pressed", String(gewaehlt && phase === "aufnahme"));
+        if (gewaehlt && ["aufnahme", "pause", "startet"].includes(phase)) taste.title = "Erneut tippen, um den Entwurf zu übernehmen";
+        else taste.removeAttribute("title");
+      }
+      sprachelement("onlinewahl").hidden = phase !== "wahl" || !sitzung.dienst.vorhanden;
+      sprachelement("sprachwahl").textContent = onlineErlaubt() ? "Aufnahme starten" : "Spracheinstellungen öffnen";
+      sprachelement("sprachpaket").hidden = phase !== "wahl" || !sitzung.paketAnbieten;
+      sprachelement("fortsetzen").hidden = phase !== "pause";
+    }
+
+    // Jeder native Start hat eine eigene Identität. Späte Ereignisse alter Läufe sind wirkungslos.
+    function trenneLauf(s) {
+      const lauf = s.lauf;
+      s.lauf = null;
+      s.neustart = null;
+      if (lauf) lauf.erkennung.abort();
+    }
+
+    function pausiere(s, meldung) {
+      s.phase = "pause";
+      trenneLauf(s);
+      verfahren.textContent = s.lokal ? "Pausiert · lokal" : "Pausiert · Browserdienst";
+      sprachmeldung.textContent = meldung;
+      verfahrensdetails.textContent = meldung + " Der Entwurf bleibt erhalten. Mit der Mikrofontaste übernehmen oder die Aufnahme fortsetzen.";
+      sprachansicht();
+    }
+
+    const sprachfehler = {
+      "not-allowed": "Mikrofonzugriff verweigert. Prüfe die Mikrofonfreigabe im Browser.",
+      "service-not-allowed": "Der Browser hat den Erkennungsdienst gesperrt.",
+      "audio-capture": "Kein nutzbares Mikrofon gefunden. Prüfe Anschluss und Systemeinstellungen.",
+      "network": "Der Erkennungsdienst ist nicht erreichbar.",
+      "no-speech": "Keine Sprache erkannt.",
+      "aborted": "Die Aufnahme wurde unterbrochen.",
+      "language-not-supported": "Deutsch ist für dieses Verfahren nicht verfügbar.",
+    };
+
+    function starteLauf(s, fortlaufend = false) {
+      if (!s.lokal && !onlineErlaubt()) {
+        s.onlineAlternative = true;
+        pausiere(s, "Online-Spracherkennung ist ausgeschaltet.");
+        return;
+      }
+      try {
+        const erkennung = s.dienst.erzeugen(s.lokal);
+        const lauf = { erkennung, basis: entwurf.value, abIndex: 0, anzahl: 0 };
+        s.lauf = lauf;
+        s.onlineAlternative = false;
+        const aktuell = () => sitzung === s && s.lauf === lauf;
+        if (!fortlaufend) {
+          s.phase = "startet";
+          sprachmeldung.textContent = "Mikrofon wird gestartet …";
+          verfahren.textContent = s.lokal ? "Lokal · Deutsch" : "Browserdienst · Online erlaubt";
+        }
+        erkennung.onstart = () => {
+          if (!aktuell()) return;
+          s.phase = "aufnahme";
+          verfahren.textContent = s.lokal ? "Verfahren: lokal auf diesem Gerät" + (s.dienst.kurzprofil ? " · Kurztextprofil" : "")
+            : "Browserdienst · Online erlaubt";
+          verfahrensdetails.textContent = s.lokal
+            ? (s.dienst.kurzprofil ? "Das lokale Kurztextprofil übernimmt das Diktat. Das Profil für längere Diktate ist nicht einsatzbereit."
+              : "Die deutsche Spracherkennung läuft auf diesem Gerät.")
+            : "Der Browser meldet den Verarbeitungsort nicht. " + (s.lokalHinweis || "");
+          sprachmeldung.textContent = "Aufnahme aktiv";
+          sprachansicht();
+        };
+        erkennung.onresult = ereignis => {
+          if (!aktuell()) return;
+          const teile = Array.from(ereignis.results);
+          lauf.anzahl = teile.length;
+          const neu = teile.slice(lauf.abIndex).map(teil => teil[0].transcript.trim()).filter(Boolean).join(" ");
+          const text = neu ? [lauf.basis.trimEnd(), neu].filter(Boolean).join(" ") : lauf.basis;
+          if (entwurf.value !== text) {
+            const { selectionStart, selectionEnd } = entwurf;
+            const bearbeitet = document.activeElement === entwurf && selectionStart < entwurf.value.length;
+            entwurf.value = text;
+            if (bearbeitet) entwurf.setSelectionRange(selectionStart, selectionEnd);
+          }
+        };
+        erkennung.onend = () => {
+          if (!aktuell()) return;
+          s.lauf = null;
+          pausiere(s, "Der Browser hat die Aufnahme beendet.");
+        };
+        erkennung.onerror = ereignis => {
+          if (!aktuell()) return;
+          s.onlineAlternative = s.lokal && ereignis.error === "language-not-supported";
+          pausiere(s, sprachfehler[ereignis.error] || "Technischer Fehler bei der Spracherkennung.");
+        };
+        sprachansicht();
+        erkennung.start();
+      } catch (fehler) {
+        s.lauf = null;
+        pausiere(s, fehler.name === "NotAllowedError" ? sprachfehler["not-allowed"] : "Die Spracherkennung konnte nicht starten.");
+      }
+    }
+
+    function bieteVerfahrenAn(s, hinweis, paket, details = hinweis) {
+      s.phase = "wahl";
+      s.paketAnbieten = paket && s.dienst.installierbar;
+      verfahren.textContent = "Aufnahme aus";
+      sprachmeldung.textContent = hinweis;
+      verfahrensdetails.textContent = details;
+      sprachansicht();
+    }
+
+    async function pruefeLokal(s) {
+      s.phase = "pruefen";
+      verfahren.textContent = "Lokales Profil wird geprüft …";
+      sprachansicht();
+      let status;
+      try { status = await s.dienst.lokalstatus(); }
+      catch { status = "prueffehler"; }
+      if (sitzung !== s || s.phase !== "pruefen") return;
+      if (status === "available") {
+        s.lokal = true;
+        starteLauf(s);
+        return;
+      }
+      const hinweise = {
+        downloadable: "Für die lokale Erkennung wird ein deutsches Sprachpaket benötigt.",
+        downloading: "Das deutsche Sprachpaket wird bereitgestellt.",
+        prueffehler: "Der Browser erlaubt hier keine Verfügbarkeitsprüfung für lokale Erkennung.",
+      };
+      const hinweis = s.dienst.vorhanden ? (hinweise[status] || "Lokale deutsche Erkennung ist hier nicht verfügbar.")
+        : "Dieser Browser bietet keine Spracherkennung an.";
+      const paket = status === "downloadable" || status === "downloading";
+      const zusatz = s.dienst.kurzprofil && paket ? " Das verfügbare Profil ist für kurze Äußerungen ausgelegt." : "";
+      if (s.dienst.vorhanden && onlineErlaubt()) {
+        s.lokal = false;
+        s.lokalHinweis = hinweis + zusatz;
+        starteLauf(s);
+        return;
+      }
+      bieteVerfahrenAn(s, hinweis, paket, hinweis + zusatz);
+    }
+
+    function schliesseSprache(s) {
+      diktatAnker = null;
+      sitzung = null;
+      zeigeZuletzt(false);
+      trenneLauf(s);
+      entwurf.value = "";
+      sprachansicht();
+    }
+
+    for (const taste of mikrotasten) {
+      taste.addEventListener("click", () => {
+        if (sitzung) {
+          if (sitzung.modus !== taste.id || !["aufnahme", "pause", "startet"].includes(sitzung.phase)) return;
+          const text = entwurf.value.trim();
+          if (text && taste.id === "diktat") {
+            const ende = bestand.listen[aktivesRegister].length + 1;
+            const aufgabe = liesDiktat(text, ende);
+            if (!aufgabe) {
+              pausiere(sitzung, "Bitte nenne eine Aufgabe und genau eine Position von 1 bis " + ende + ".");
+              return;
+            }
+            if (!aufgabeHinzufuegen(aufgabe.text, aufgabe.position)) {
+              pausiere(sitzung, "Aufgabe nicht gespeichert. Dein Entwurf bleibt erhalten.");
+              return;
+            }
+          }
+          schliesseSprache(sitzung);
+          if (!text) sprachmeldung.textContent = "";
+          else if (taste.id === "diktat") {
+            sprachmeldung.textContent = "Aufgabe hinzugefügt.";
+          } else {
+            sprachmeldung.textContent = befehlAusfuehren(text) ? "Befehl ausgeführt." : "";
+          }
+          return;
+        }
+        const s = { modus: taste.id, dienst: browserSprachdienst(taste.id), lauf: null };
+        sitzung = s;
+        zeigeZuletzt(taste.id === "diktat");
+        sprachelement("entwurfstitel").textContent = taste.id === "diktat" ? "Aufgabenentwurf" : "Befehlsentwurf";
+        sprachelement("befehlsmuster").hidden = taste.id !== "kommando";
+        sprachelement("diktatmuster").hidden = taste.id !== "diktat";
+        entwurf.placeholder = sprachelement("entwurfstitel").textContent;
+        sprachmeldung.textContent = "";
+        pruefeLokal(s);
+        if (taste.id === "diktat") zeigeListenende();
+      });
+    }
+
+    sprachelement("sprachwahl").addEventListener("click", () => {
+      if (!sitzung || sprachelement("onlinewahl").hidden || !sitzung.dienst.vorhanden) return;
+      if (!onlineErlaubt()) {
+        einstellungen.open = true;
+        onlineOption.focus();
+      } else pruefeLokal(sitzung);
+    });
+    sprachelement("sprachpaket").addEventListener("click", async () => {
+      const s = sitzung;
+      if (s?.phase !== "wahl" || !s.paketAnbieten) return;
+      s.phase = "paket";
+      sprachmeldung.textContent = "Deutschpaket wird bereitgestellt …";
+      verfahrensdetails.textContent = "Sobald das Paket bereitsteht, startet die lokale Aufnahme.";
+      sprachansicht();
+      let bereit;
+      try { bereit = await s.dienst.installieren(); } catch { bereit = false; }
+      if (sitzung !== s || s.phase !== "paket") return;
+      if (bereit) pruefeLokal(s);
+      else bieteVerfahrenAn(s, "Das deutsche Sprachpaket konnte nicht bereitgestellt werden.", true);
+    });
+    sprachelement("fortsetzen").addEventListener("click", () => {
+      if (sitzung?.phase !== "pause") return;
+      if (sitzung.onlineAlternative && sitzung.lokal && onlineErlaubt()) {
+        sitzung.lokal = false;
+        starteLauf(sitzung);
+        return;
+      }
+      if (sitzung.lokal === false) pruefeLokal(sitzung);
+      else starteLauf(sitzung);
+    });
+    sprachelement("aufnahmeAbbrechen").addEventListener("click", () => {
+      if (!sitzung) return;
+      schliesseSprache(sitzung);
+      sprachmeldung.textContent = "Aufnahme abgebrochen. Entwurf verworfen.";
+    });
+
+    sprachelement("vorbereitungBeenden").addEventListener("click", () => sprachelement("aufnahmeAbbrechen").click());
+
+    function entwurfLeeren() {
+      entwurf.value = "";
+      const s = sitzung;
+      if (!s?.lauf) return;
+      // Mit einem frischen Ergebnisstrom können auch noch gar nicht gelieferte
+      // Ergebnisse vor dem Leeren nicht in den neuen Entwurf gelangen.
+      const alt = s.lauf;
+      s.lauf = null;
+      s.neustart = alt;
+      const frist = setTimeout(() => {
+        if (sitzung === s && s.neustart === alt) pausiere(s, "Der Browser hat das Mikrofon noch nicht freigegeben.");
+      }, 3000);
+      alt.erkennung.onend = () => {
+        clearTimeout(frist);
+        if (sitzung !== s || s.neustart !== alt) return;
+        s.neustart = null;
+        starteLauf(s, true);
+      };
+      alt.erkennung.abort();
+    }
+    sprachelement("entwurfLeeren").addEventListener("click", entwurfLeeren);
+    entwurf.addEventListener("input", () => {
+      if (!entwurf.value) return entwurfLeeren();
+      const lauf = sitzung?.lauf;
+      if (lauf) {
+        lauf.basis = entwurf.value;
+        lauf.abIndex = lauf.anzahl;
+      }
+    });
+    function unterbrecheAufnahme() {
+      if (!sitzung) return;
+      if (["aufnahme", "startet"].includes(sitzung.phase)) pausiere(sitzung, "Aufnahme unterbrochen.");
+      else if (["pruefen", "paket"].includes(sitzung.phase)) {
+        bieteVerfahrenAn(sitzung, "Vorbereitung unterbrochen. Für eine neue lokale Prüfung abbrechen und die Mikrofontaste erneut antippen.", false);
+      }
+    }
+    document.addEventListener("visibilitychange", () => { if (document.hidden) unterbrecheAufnahme(); });
+    window.addEventListener("pagehide", unterbrecheAufnahme);
+  </script>
+</body>
+</html>
