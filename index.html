@@ -96,12 +96,12 @@
     .sprachprofil { padding: 0.6rem 0; }
 
     .liste { position: relative; display: flex; flex: 1 1 0; min-height: 0; }
-    #listenfenster {
+    :is(#listenfenster,.ansicht-listenfenster) {
       flex: 1; min-width: 0; height: 100%; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none;
       padding-inline: var(--seitenrand); scrollbar-gutter: stable;
     }
-    #listenfenster:focus-visible { outline-offset: -3px; }
-    #leer { color: #52636e; margin: 1rem 0; }
+    :is(#listenfenster,.ansicht-listenfenster):focus-visible { outline-offset: -3px; }
+    :is(#leer,.ansicht-leer) { color: #52636e; margin: 1rem 0; }
     #zuletzt {
       flex: 0 0 min(30%, 15rem); align-self: flex-start; max-height: 100%; overflow-y: auto;
       overscroll-behavior: contain; scrollbar-width: thin; overflow-wrap: anywhere;
@@ -155,7 +155,7 @@
       }
       .hinzufuegen { min-width: 44px; min-height: 44px; font-size: 1.25rem; line-height: 1; }
       #zuletzt { flex-basis: 32%; padding: 0.45rem; font-size: 0.8rem; line-height: 1.35; }
-      .liste:has(#zuletzt:not([hidden])) #listenfenster { padding-inline: 0.25rem; scrollbar-gutter: auto; scrollbar-width: thin; }
+      .liste:has(#zuletzt:not([hidden])) :is(#listenfenster,.ansicht-listenfenster) { padding-inline: 0.25rem; scrollbar-gutter: auto; scrollbar-width: thin; }
       .liste:has(#zuletzt:not([hidden])) ol { padding-left: 1.65rem; }
       .liste:has(#zuletzt:not([hidden])) .aufgabe { gap: 0.2rem; }
       .liste:has(#zuletzt:not([hidden])) .ziehgriff { flex-basis: 34px; }
@@ -181,6 +181,10 @@
       .eingabescroller { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       #formular label, #entwurfstitel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     }
+    .liste:has(.ansicht-listenfenster) { overflow: clip; }
+    .liste:has(.ansicht-listenfenster) #listenfenster { overflow-x: hidden; }
+    .ansicht-listenfenster { position: absolute; inset: 0 auto 0 0; pointer-events: none; background: var(--papier); }
+    .liste:has(.ansicht-listenfenster) #zuletzt { position: relative; z-index: 1; }
   </style>
   <style>
     :root { --papier: #f7f1eb; --karte: #f4ece5; --linie: #cdbfb4; --tinte: #202124; --dunkel: #303438; }
@@ -197,24 +201,24 @@
     .mikrotasten button[data-pausiert="true"] { outline: 2px dashed #966b39; outline-offset: -4px; }
     .verlaufsleiste button:disabled, .mikrotasten button:disabled { background: #62605e; border-color: #77716d; color: #eee7e0; box-shadow: none; }
     .liste { padding-block: 0; }
-    #listenfenster { padding-inline: 0.25rem; }
-    #leer:not([hidden]) { display: grid; align-content: center; text-align: center; height: 100%; margin: 0; color: var(--tinte); font-size: clamp(1.05rem, 2.2vw, 2.1rem); font-weight: 600; }
-    #leer small { font-size: 0.66em; font-weight: 400; margin-top: 0.35rem; }
-    #aufgaben { padding-left: 2.3rem; }
-    #aufgaben > li, #zuletzt li { margin-block: 0.2rem; border: 1px solid var(--linie); border-radius: 0.65rem; background: #fcf7f2; box-shadow: 0 1px 3px #40302012; }
-    #aufgaben > li::marker { color: #443c37; }
-    #aufgaben > li { position: relative; isolation: isolate; border: 0; background: transparent; box-shadow: none; }
-    #aufgaben > li::before { content: ""; position: absolute; z-index: -1; inset: 0 0 0 -2.1rem;
+    :is(#listenfenster,.ansicht-listenfenster) { padding-inline: 0.25rem; }
+    :is(#leer,.ansicht-leer):not([hidden]) { display: grid; align-content: center; text-align: center; height: 100%; margin: 0; color: var(--tinte); font-size: clamp(1.05rem, 2.2vw, 2.1rem); font-weight: 600; }
+    :is(#leer,.ansicht-leer) small { font-size: 0.66em; font-weight: 400; margin-top: 0.35rem; }
+    :is(#aufgaben,.ansicht-aufgaben) { padding-left: 2.3rem; }
+    :is(#aufgaben,.ansicht-aufgaben) > li, #zuletzt li { margin-block: 0.2rem; border: 1px solid var(--linie); border-radius: 0.65rem; background: #fcf7f2; box-shadow: 0 1px 3px #40302012; }
+    :is(#aufgaben,.ansicht-aufgaben) > li::marker { color: #443c37; }
+    :is(#aufgaben,.ansicht-aufgaben) > li { position: relative; isolation: isolate; border: 0; background: transparent; box-shadow: none; }
+    :is(#aufgaben,.ansicht-aufgaben) > li::before { content: ""; position: absolute; z-index: -1; inset: 0 0 0 -2.1rem;
       border: 1px solid var(--linie); border-radius: 0.65rem; background: #fcf7f2; pointer-events: none; }
     .ziehgriff::before { color: #303438; }
     #spracheinstellungen summary { list-style: none; }
     #spracheinstellungen summary::-webkit-details-marker { display: none; }
     #entwurf::placeholder { color: #807b77; font-size: clamp(0.72rem, 2vw, 0.85rem); line-height: 1.05; }
-    #aufgaben > li[data-ablage]::after, #leer[data-ablage]::after { content: ""; position: absolute; left: -1.5rem; right: 0; height: 3px; background: #5384ae; border-radius: 2px; pointer-events: none; }
-    #leer[data-ablage] { position: relative; }
-    #leer[data-ablage]::after { top: .25rem; left: 0; }
-    #aufgaben > li[data-ablage="vor"]::after { top: -3px; }
-    #aufgaben > li[data-ablage="nach"]::after { bottom: -3px; }
+    :is(#aufgaben,.ansicht-aufgaben) > li[data-ablage]::after, :is(#leer,.ansicht-leer)[data-ablage]::after { content: ""; position: absolute; left: -1.5rem; right: 0; height: 3px; background: #5384ae; border-radius: 2px; pointer-events: none; }
+    :is(#leer,.ansicht-leer)[data-ablage] { position: relative; }
+    :is(#leer,.ansicht-leer)[data-ablage]::after { top: .25rem; left: 0; }
+    :is(#aufgaben,.ansicht-aufgaben) > li[data-ablage="vor"]::after { top: -3px; }
+    :is(#aufgaben,.ansicht-aufgaben) > li[data-ablage="nach"]::after { bottom: -3px; }
     #zuletzt { flex-basis: min(35%, 31rem); border: 1px solid var(--linie); border-radius: 1rem; background: var(--karte); box-shadow: 0 3px 8px #45362216; }
     #zuletzt h2 { color: var(--tinte); border-bottom: 1px solid var(--linie); padding-bottom: 0.35rem; }
     #zuletztAnzahl { font-weight: 400; }
@@ -258,7 +262,7 @@
       .sprachstatus { height: 2.5rem; font-size: 0.78rem; line-height: 1.15; }
       .eingabescroller { padding-inline: 0.4rem; }
       #zuletzt { flex-basis: 32%; }
-      #aufgaben > li::before { left: -1.55rem; }
+      :is(#aufgaben,.ansicht-aufgaben) > li::before { left: -1.55rem; }
     }
     @media (orientation: landscape) and (max-height: 30rem) {
       .bedienbereich { height: 35%; }
@@ -405,7 +409,7 @@
     .registerfenster .ziehregister { position: relative; z-index: 1; transform: scale(1.035);
       box-shadow: 0 2px 6px #382e2866, inset 0 -3px #5384ae; }
     .registerleiste #registerPlus { flex: none; width: 2.25rem; padding-inline: 0; }
-    #listenfenster { touch-action: pan-y pinch-zoom; }
+    :is(#listenfenster,.ansicht-listenfenster) { touch-action: pan-y pinch-zoom; }
     .titelgruppe { display: flex; min-width: 0; align-items: center; gap: .2rem; }
     .titelgruppe h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: black; }
     #registertitel { touch-action: manipulation; }
@@ -851,7 +855,8 @@
       nameFeld.hidden = true;
       titel.parentElement.hidden = false;
     }
-    function waehleRegister(id, beimZiehen = false) {
+    function waehleRegister(id, beimZiehen = false, inAnimation = false) {
+      if (!inAnimation) bildEntfernen();
       if (!beimZiehen) beendeZug();
       editorSchliessen();
       aktivesRegister = id;
@@ -942,23 +947,116 @@
       waehleRegister(bestand.register[ziel].id);
       leiste.children[ziel].focus({ preventScroll: true });
     };
+    let bild = null;
+    function bildEntfernen() {
+      if (!bild) return;
+      for (const animation of bild.animationen) animation.cancel();
+      bild.seite.remove();
+      aufgaben.style.transform = leer.style.transform = "";
+      bild = null;
+    }
+    function nachbar(richtung) {
+      const i = bestand.register.findIndex(r => r.id === aktivesRegister);
+      return bestand.register[i + richtung];
+    }
+    function vorschauseite(fenster, id) {
+      const aktuell = id === aktivesRegister;
+      const liste = aufgaben.cloneNode(aktuell);
+      liste.removeAttribute("id");
+      liste.className = "ansicht-aufgaben";
+      if (!aktuell) for (const aufgabe of bestand.listen[id]) liste.append(erstelleZeile(aufgabe));
+      liste.style.transform = "";
+      liste.querySelector("[data-ablage]")?.removeAttribute("data-ablage");
+      const hinweis = leer.cloneNode(true);
+      hinweis.removeAttribute("id");
+      hinweis.removeAttribute("data-ablage");
+      hinweis.className = "ansicht-leer";
+      hinweis.hidden = !!liste.childElementCount;
+      hinweis.style.transform = "";
+      fenster.replaceChildren(hinweis, liste);
+      fenster.scrollTop = aktuell ? listenfenster.scrollTop : 0;
+    }
+    function bildStarten(richtung) {
+      bildEntfernen();
+      const ziel = nachbar(richtung);
+      if (!ziel) return;
+      const seite = document.createElement("div");
+      seite.className = "ansicht-listenfenster";
+      seite.inert = true;
+      const breite = listenfenster.getBoundingClientRect().width;
+      seite.style.width = breite + "px";
+      listenfenster.after(seite);
+      vorschauseite(seite, ziel.id);
+      bild = { seite, richtung, ziel:ziel.id, breite, dx:0, animationen:[] };
+      bildVerschieben(0);
+    }
+    function versatz(px) { return "translateX(" + px + "px)"; }
+    function bildVerschieben(dx) {
+      bild.dx = Math.max(-bild.breite, Math.min(bild.breite, dx));
+      (leer.hidden ? aufgaben : leer).style.transform = versatz(bild.dx);
+      bild.seite.style.transform = versatz(bild.dx + bild.richtung * bild.breite);
+    }
+    function bildAbschliessen(wechsel, ziehen = false) {
+      if (!bild) return;
+      const b = bild, strecke = b.richtung * b.breite;
+      if (wechsel) {
+        vorschauseite(b.seite, aktivesRegister);
+        aufgaben.style.transform = leer.style.transform = "";
+        waehleRegister(b.ziel, ziehen, true);
+      }
+      const dauer = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 160;
+      function gleiten(el, von, bis) {
+        el.style.transform = versatz(bis);
+        const a = el.animate([{transform:versatz(von)}, {transform:versatz(bis)}], {duration:dauer, easing:"ease-out"});
+        b.animationen.push(a);
+      }
+      gleiten(leer.hidden ? aufgaben : leer, wechsel ? b.dx + strecke : b.dx, 0);
+      gleiten(b.seite, wechsel ? b.dx : b.dx + strecke, wechsel ? -strecke : strecke);
+      b.animationen[0].onfinish = () => {
+        if (bild !== b) return;
+        bildEntfernen();
+        if (zug) { zeigeZiel(); bewegeVorschau(); }
+      };
+    }
+    document.addEventListener("pointerdown", () => { if (bild?.animationen.length) bildEntfernen(); }, true);
+    window.addEventListener("blur", bildEntfernen);
     for (const flaeche of [leiste, listenfenster]) {
       let start = null, klickBis = 0;
       flaeche.addEventListener("pointerdown", e => {
+        if (!e.isPrimary) { abbrechen(); return; }
         klickBis = 0;
-        start = !zug && e.isPrimary && e.pointerType === "touch" && !e.target.closest("button:not([role=tab]),.inBearbeitung,input,textarea")
-          ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null;
+        start = !zug && e.pointerType === "touch" && e.clientX >= 16 && e.clientX <= innerWidth - 16 &&
+          !e.target.closest("button:not([role=tab]),.inBearbeitung,input,textarea")
+          ? { x: e.clientX, y: e.clientY, id: e.pointerId, quelle:aktivesRegister } : null;
       });
-      flaeche.addEventListener("pointercancel", () => start = null);
+      flaeche.addEventListener("pointermove", e => {
+        if (!start || start.id !== e.pointerId || start.quelle !== aktivesRegister || zug) return;
+        const dx = e.clientX - start.x, dy = e.clientY - start.y;
+        if (!start.horizontal) {
+          if (Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx)) { start = null; return; }
+          if (Math.abs(dx) < 6 || Math.abs(dx) < 2*Math.abs(dy)) return;
+          start.horizontal = true;
+          flaeche.setPointerCapture(e.pointerId);
+        }
+        const richtung = dx < 0 ? 1 : -1;
+        if (bild?.richtung !== richtung) bildStarten(richtung);
+        if (bild) bildVerschieben(dx);
+      });
+      function abbrechen() {
+        if (start?.horizontal && bild && !bild.animationen.length) bildAbschliessen(false);
+        start = null;
+      }
+      flaeche.addEventListener("pointercancel", abbrechen);
+      flaeche.addEventListener("lostpointercapture", e => { if (e.target === flaeche) abbrechen(); });
+      window.addEventListener("blur", abbrechen);
       flaeche.addEventListener("pointerup", e => {
         if (!start || start.id !== e.pointerId) return;
         const dx = e.clientX - start.x, dy = e.clientY - start.y;
+        const horizontal = start.horizontal;
         start = null;
-        if (zug || Math.abs(dx) < 48 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+        if (zug || !horizontal) return;
         klickBis = performance.now() + 450;
-        const i = bestand.register.findIndex(r => r.id === aktivesRegister);
-        const ziel = bestand.register[i + (dx < 0 ? 1 : -1)];
-        if (ziel) waehleRegister(ziel.id);
+        bildAbschliessen(Math.abs(dx) >= 48 && Math.abs(dx) >= 2*Math.abs(dy) && bild?.richtung === -Math.sign(dx));
       });
       flaeche.addEventListener("click", e => {
         if (performance.now() < klickBis) { e.preventDefault(); e.stopImmediatePropagation(); }
@@ -1029,6 +1127,7 @@
     }
 
     function gespeichertAusfuehren(daten, auswahl = aktivesRegister) {
+      bildEntfernen();
       beendeZug();
       try {
         speicher.speichern(daten);
@@ -1191,7 +1290,12 @@
 
     function zeigeZiel() {
       // Die Vorschau lässt Treffer auf die darunterliegende Karte oder Zeile durch.
-      const element = document.elementFromPoint(zug.x, zug.y);
+      let element = document.elementFromPoint(zug.x, zug.y);
+      // Während des Randwechsels ist nur der bereits eingeschobene Teil der neuen Liste ein Ziel.
+      if (bild?.animationen.length && listenfenster.contains(element)) {
+        const ausgehend = bild.seite.getBoundingClientRect();
+        if (zug.x >= ausgehend.left && zug.x < ausgehend.right) element = null;
+      }
       const karte = element?.closest('.registerfenster [role="tab"]');
       const register = karte?.dataset.register;
       if (register && register !== aktivesRegister) waehleRegister(register, true);
@@ -1237,9 +1341,39 @@
       }
     }
 
+    function pruefeRegisterrand() {
+      const {x, y} = zug;
+      const r = document.getElementById("registerinhalt").getBoundingClientRect();
+      const rand = Math.min(36, innerWidth * .08);
+      const nebenListe = y >= r.top && y < r.bottom;
+      const links = (nebenListe ? r.left : 0) + rand;
+      const rechts = (nebenListe ? r.right : innerWidth) - rand;
+      // Nach einem Wechsel genügt leichtes Zittern an der Zonengrenze nicht zum erneuten Auslösen.
+      if (zug.verbrauchterRand === -1 && x < r.left + rand + 16 || zug.verbrauchterRand === 1 && x > r.right - rand - 16) return;
+      zug.verbrauchterRand = 0;
+      let richtung = 0;
+      // Bei Pointer-Capture liegen clientX-Werte am Fensterrahmen auch knapp außerhalb des Viewports.
+      if (y >= 0 && y < innerHeight && x >= -12 && x <= innerWidth + 12 &&
+          !document.elementFromPoint(x, y)?.closest(".registerleiste"))
+        richtung = x <= links ? -1 : x >= rechts ? 1 : 0;
+      if (zug.rand === richtung) return;
+      clearTimeout(zug.randTimer);
+      zug.rand = richtung;
+      if (!richtung || !nachbar(richtung)) return;
+      zug.randTimer = setTimeout(() => {
+        zug.verbrauchterRand = richtung;
+        bildStarten(richtung);
+        bildAbschliessen(true, true);
+        zeigeZiel();
+        bewegeVorschau();
+      }, 400);
+    }
+
     function beendeZug() {
       if (!zug) return;
       const { quelle, ziel, karte, vorschau, id, frame } = zug;
+      clearTimeout(zug.randTimer);
+      bildEntfernen();
       zug = null;
       cancelAnimationFrame(frame);
       quelle.classList.remove("wird-gezogen");
@@ -1273,6 +1407,7 @@
       zug.y = ereignis.clientY;
       zeigeZiel();
       bewegeVorschau();
+      pruefeRegisterrand();
       if (!zug.frame) zug.frame = requestAnimationFrame(scrolleAmRand);
     });
 
