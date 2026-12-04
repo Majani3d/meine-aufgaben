@@ -129,8 +129,14 @@
       background: radial-gradient(circle, currentColor 2px, transparent 2.5px) 0 0 / 7px 7px;
     }
     .ziehgriff:hover, .wird-gezogen .ziehgriff { background: #e6f2ef; color: #184f46; }
-    .wird-gezogen { background: #f1f7f5; }
-    .wird-gezogen .ziehgriff { cursor: grabbing; }
+    .wird-gezogen { opacity: 0; cursor: grabbing; }
+    .ziehvorschau {
+      position: fixed; z-index: 20; pointer-events: none; user-select: none;
+      max-width: calc((100vw - 6px) / 1.03); max-height: 35dvh; overflow: hidden;
+      transform: scale(1.03); transform-origin: top left;
+      border-radius: .65rem; background: #fcf7f2; outline: 1px solid var(--linie);
+      box-shadow: 0 5px 16px #382e285c;
+    }
     .loeschen { background: white; border: 1px solid #c3cdd2; color: #43545e; }
     .loeschen:hover { color: #932e2b; background: #fff4f3; }
 
@@ -204,7 +210,9 @@
     #spracheinstellungen summary { list-style: none; }
     #spracheinstellungen summary::-webkit-details-marker { display: none; }
     #entwurf::placeholder { color: #807b77; font-size: clamp(0.72rem, 2vw, 0.85rem); line-height: 1.05; }
-    #aufgaben > li[data-ablage]::after { content: ""; position: absolute; left: -1.5rem; right: 0; height: 3px; background: #303438; border-radius: 2px; pointer-events: none; }
+    #aufgaben > li[data-ablage]::after, #leer[data-ablage]::after { content: ""; position: absolute; left: -1.5rem; right: 0; height: 3px; background: #5384ae; border-radius: 2px; pointer-events: none; }
+    #leer[data-ablage] { position: relative; }
+    #leer[data-ablage]::after { top: .25rem; left: 0; }
     #aufgaben > li[data-ablage="vor"]::after { top: -3px; }
     #aufgaben > li[data-ablage="nach"]::after { bottom: -3px; }
     #zuletzt { flex-basis: min(35%, 31rem); border: 1px solid var(--linie); border-radius: 1rem; background: var(--karte); box-shadow: 0 3px 8px #45362216; }
@@ -365,9 +373,6 @@
     .registerleiste button { min-height: 2.5rem; padding: .3rem 1rem; background: #ebe1d8; color: var(--tinte);
       border: 1px solid var(--linie); border-radius: .55rem .55rem 0 0; }
     .registerleiste button[aria-selected="true"] { background: #fffaf6; border-top: 3px solid currentColor; font-weight: 700; }
-    #registertitel[data-register="heute"] { color: #a53030; }
-    #registertitel[data-register="privat"] { color: #26633d; }
-    #registertitel[data-register="geschaeftlich"] { color: #36393d; }
     @media (max-width: 30rem) {
       .registerleiste button { flex: 1; padding-inline: .25rem; }
       .kopf { flex-wrap: nowrap; }
@@ -393,6 +398,39 @@
       .kopf { padding-left: 35%; min-height: 2.4rem; }
       .kopf h1 { font-size: 1.12rem; }
     }
+    .registerfenster { display: flex; min-width: 0; flex: 1; overflow: hidden; touch-action: pan-y; }
+    .registerfenster button { flex: 0 0 var(--kartenbreite, 7rem); min-width: 0; padding-inline: .25rem;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: black; touch-action: pan-y; }
+    .registerfenster { mask-image: linear-gradient(to right,var(--links,black),black 1rem,black calc(100% - 1rem),var(--rechts,black)); }
+    .registerfenster .ziehregister { position: relative; z-index: 1; transform: scale(1.035);
+      box-shadow: 0 2px 6px #382e2866, inset 0 -3px #5384ae; }
+    .registerleiste #registerPlus { flex: none; width: 2.25rem; padding-inline: 0; }
+    #listenfenster { touch-action: pan-y pinch-zoom; }
+    .titelgruppe { display: flex; min-width: 0; align-items: center; gap: .2rem; }
+    .titelgruppe h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: black; }
+    #registertitel { touch-action: manipulation; }
+    .titelgruppe button { padding: .15rem; background: transparent; border: 0; color: black; }
+    .titelgruppe [hidden] { display: none; }
+    .verlaufsleiste button { width: 3.1em; }
+    @media (min-width: 42.01rem) and (min-height: 31rem) {
+      .verlaufsleiste button { width: 4.3em; }
+    }
+    .zeilentasten { display: flex; gap: 2px; }
+    .zeilentasten button {
+      width: 2.5rem; min-height: 44px; padding: 0; touch-action: manipulation;
+      background: #faf5ef; border: 1px solid var(--linie); color: var(--tinte); border-radius: .65rem;
+    }
+    @media (pointer: coarse) { .zeilentasten button { min-width: 44px; } }
+    @media (max-width: 42rem) {
+      .liste:has(#zuletzt:not([hidden])) .zeilentasten button { width: 2.125rem; min-width: 0; }
+    }
+    .aufgabentext { touch-action: pan-y pinch-zoom; }
+    .aufgabe textarea { flex: 1; min-width: 0; font: inherit; resize: none; padding: .3rem; }
+    #registername { min-width: 0; width: 12em; }
+    @media (max-width: 30rem) {
+      .titelgruppe h1 { font-size: clamp(.85rem, 4vw, 1.1rem); }
+      #registertitel { display: block; overflow: hidden; text-overflow: ellipsis; }
+    }
   </style>
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="theme-color" content="#f7f1eb">
@@ -405,16 +443,20 @@
 </head>
 <body>
   <main>
-    <div class="registerleiste" role="tablist" aria-label="Aufgabenregister">
-      <button type="button" role="tab" id="tab-heute" aria-controls="registerinhalt" data-register="heute">Heute</button>
-      <button type="button" role="tab" id="tab-privat" aria-controls="registerinhalt" data-register="privat">Privat</button>
-      <button type="button" role="tab" id="tab-geschaeftlich" aria-controls="registerinhalt" data-register="geschaeftlich">Geschäftlich</button>
+    <div class="registerleiste">
+      <div class="registerfenster" role="tablist" aria-label="Aufgabenregister"></div>
+      <button type="button" id="registerPlus" title="Register hinzufügen" aria-label="Register hinzufügen">+</button>
     </div>
     <header class="kopf">
-      <h1>Meine Aufgaben <span id="registertitel"></span></h1>
+      <div class="titelgruppe">
+        <h1>Meine Aufgaben <span id="registertitel"></span></h1>
+        <input hidden id="registername" aria-label="Registername" autocomplete="off">
+        <button type="button" id="registerStift" aria-label="Register umbenennen" title="Register umbenennen">✎</button>
+        <button type="button" id="registerLoeschen" aria-label="Leeres Register löschen" title="Leeres Register löschen">🗑</button>
+      </div>
       <div class="verlaufsleiste">
-        <button type="button" id="undo" disabled><span aria-hidden="true">↶</span> Rückgängig</button>
-        <button type="button" id="redo" disabled><span aria-hidden="true">↷</span> Vorwärts</button>
+        <button type="button" id="undo" title="Rückgängig" aria-label="Rückgängig" disabled><span aria-hidden="true">↶</span></button>
+        <button type="button" id="redo" title="Vorwärts" aria-label="Vorwärts" disabled><span aria-hidden="true">↷</span></button>
       </div>
     </header>
     <div class="liste" id="registerinhalt" role="tabpanel">
@@ -449,22 +491,24 @@
         </form>
         <details id="spracheinstellungen">
           <summary><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#303438" stroke-width="1.7" stroke-linejoin="round"><path d="m9.7 2-.5 2.3-1.6.9-2.2-.7-2.3 3.9 1.7 1.6v2l-1.7 1.6 2.3 4 2.2-.7 1.6.9.5 2.3h4.6l.5-2.3 1.6-.9 2.2.7 2.3-4-1.7-1.6v-2l1.7-1.6-2.3-3.9-2.2.7-1.6-.9-.5-2.3z"/><circle cx="12" cy="11" r="3.3"/></svg> Spracheinstellungen</summary>
-          <h2>Erkennungsverfahren</h2>
-          <p id="verfahrensdetails">Beim Start einer Aufnahme prüft die App zuerst die lokalen deutschen Sprachprofile.</p>
+          <label><input type="checkbox" id="onlineZulassen" aria-describedby="onlineinfo"> Online-Spracherkennung erlauben</label>
+          <p id="onlineinfo">Mit deiner Freigabe darf der Browser Sprache an seinen Dienst senden, wenn Deutsch offline nicht bereitsteht. Die Wahl bleibt für diese App-Adresse gespeichert. <span id="dienststatus"></span></p>
+          <p id="speicherstatus" role="status"></p>
+          <p id="verfahrensdetails">Ein verfügbares deutsches Offline-Profil hat Vorrang.</p>
           <h2>Mikrofon</h2>
           <p id="mikrofonstatus" role="status">Berechtigung wird geprüft.</p>
           <button type="button" id="mikrofonFreigeben">Mikrofonfreigabe anfordern</button>
-          <h2>Deutsche Offline-Sprachpakete</h2>
-          <div class="sprachprofil" data-profil="command"><strong>Kurze Sprachbefehle</strong>
-            <p role="status">Noch nicht geprüft.</p><button type="button" disabled>Sprachpaket installieren</button>
-          </div>
-          <div class="sprachprofil" data-profil="dictation"><strong>Längere Diktate</strong>
-            <p role="status">Noch nicht geprüft.</p><button type="button" disabled>Sprachpaket installieren</button>
-          </div>
-          <button type="button" id="profilePruefen">Status aktualisieren</button>
-          <label><input type="checkbox" id="onlineZulassen" aria-describedby="onlineinfo"> Online-Spracherkennung erlauben</label>
-          <p id="onlineinfo">Wenn kein lokales Profil einsatzbereit ist, darf der Browser Sprache an seinen Erkennungsdienst senden. Diese Wahl gilt in diesem Browser bis zum Widerruf.</p>
-          <p id="speicherstatus" role="status"></p>
+          <p id="offlineinfo" role="status"></p>
+          <section id="offlinePakete" hidden>
+            <h2>Deutsche Offline-Sprachpakete</h2>
+            <div class="sprachprofil" data-profil="command"><strong>Kurze Sprachbefehle</strong>
+              <p role="status">Noch nicht geprüft.</p><button type="button" disabled hidden>Sprachpaket installieren</button>
+            </div>
+            <div class="sprachprofil" data-profil="dictation"><strong>Längere Diktate</strong>
+              <p role="status">Noch nicht geprüft.</p><button type="button" disabled hidden>Sprachpaket installieren</button>
+            </div>
+            <button type="button" id="profilePruefen">Status aktualisieren</button>
+          </section>
         </details>
         </div>
 
@@ -622,13 +666,20 @@
   <script>
     // Ein Snapshot enthält alle Aufgaben in Listenreihenfolge. Ein einzelnes setItem
     // ersetzt ihn vollständig oder lässt bei einem Fehler den alten Stand intakt.
+    function namensschluessel(name) {
+      return name.normalize("NFC").trim().replace(/\s+/gu, " ").toLocaleLowerCase("de").replaceAll("ß", "ss");
+    }
     function neuerBestand(heute = []) {
-      return { version: 2, listen: { heute, privat: [], geschaeftlich: [] } };
+      const register = [
+        { id: "heute", name: "Heute" }, { id: "privat", name: "Privat" },
+        { id: "r3", name: "Majani" }, { id: "geschaeftlich", name: "Bamberger" }, { id: "r5", name: "Anja Putz" }
+      ];
+      return { version: 3, register, listen: { heute, privat: [], r3: [], geschaeftlich: [], r5: [] } };
     }
 
     function lokalerAufgabenspeicher() {
       const schluessel = "todo.aufgaben";
-      const v1Sicherung = "todo.aufgaben.sicherung.v1";
+      let sicherung;
       let migrationAusstehend = false;
       let gelesen = false;
       let letzterRohwert;
@@ -664,11 +715,26 @@
           folgen.add(a.folge);
         }
       }
-      function pruefen(daten) {
+      function pruefeV2(daten) {
         const listen = daten?.listen;
         if (daten?.version !== 2 || !listen || Object.keys(listen).length !== 3 ||
             !["heute", "privat", "geschaeftlich"].every(name => Array.isArray(listen[name])))
           throw new Error("Unbekanntes Datenformat");
+        pruefeEintraege(Object.values(listen));
+      }
+      function pruefen(daten) {
+        const register = daten?.register, listen = daten?.listen;
+        if (daten?.version !== 3 || !Array.isArray(register) || register.length < 1 || register.length > 10 ||
+            !listen || Array.isArray(listen) || Object.keys(listen).length !== register.length)
+          throw new Error("Ungültiger Registerbestand");
+        const ids = new Set(), namen = new Set();
+        for (const r of register) {
+          if (!r || typeof r.id !== "string" || !/^[a-z0-9-]+$/.test(r.id) || r.id in Object.prototype ||
+              ids.has(r.id) || typeof r.name !== "string" || !r.name.trim() || namen.has(namensschluessel(r.name)) ||
+              !Object.hasOwn(listen, r.id) || !Array.isArray(listen[r.id])) throw new Error("Ungültiges Register");
+          ids.add(r.id);
+          namen.add(namensschluessel(r.name));
+        }
         pruefeEintraege(Object.values(listen));
       }
       return {
@@ -676,10 +742,16 @@
         laden() {
           letzterRohwert = localStorage.getItem(schluessel);
           let daten = letzterRohwert === null ? neuerBestand() : JSON.parse(letzterRohwert);
-          const migration = daten?.version === 1;
-          if (migration) {
+          const migration = daten?.version === 1 || daten?.version === 2;
+          sicherung = schluessel + ".sicherung.v" + daten?.version;
+          if (daten?.version === 1) {
             if (!Array.isArray(daten.aufgaben)) throw new Error("Ungültiger Altbestand");
             daten = neuerBestand(daten.aufgaben);
+          } else if (daten?.version === 2) {
+            pruefeV2(daten);
+            const neu = neuerBestand();
+            Object.assign(neu.listen, daten.listen);
+            daten = neu;
           }
           pruefen(daten);
           migrationAusstehend = migration;
@@ -695,10 +767,10 @@
           pruefen(daten);
           const neu = JSON.stringify(daten);
           if (migrationAusstehend) {
-            if (localStorage.getItem(v1Sicherung) === null)
-              localStorage.setItem(v1Sicherung, letzterRohwert);
-            if (localStorage.getItem(v1Sicherung) !== letzterRohwert)
-              throw new Error("Die V1-Sicherung stimmt nicht mit dem Altbestand überein. Die Migration wurde angehalten.");
+            if (localStorage.getItem(sicherung) === null)
+              localStorage.setItem(sicherung, letzterRohwert);
+            if (localStorage.getItem(sicherung) !== letzterRohwert)
+              throw new Error("Die Migrationssicherung stimmt nicht mit dem Altbestand überein. Die Migration wurde angehalten.");
           }
           localStorage.setItem(schluessel, neu);
           letzterRohwert = neu;
@@ -739,38 +811,159 @@
     const zuletztLeer = document.getElementById("zuletztLeer");
     let bestand = neuerBestand();
     let aktivesRegister = "privat";
-    const registertasten = Array.from(document.querySelectorAll('.registerleiste [role="tab"]'));
-    function waehleRegister(name, beimZiehen = false) {
+    const leiste = document.querySelector(".registerfenster");
+    const nameFeld = document.getElementById("registername");
+    const titel = document.getElementById("registertitel");
+    const plus = document.getElementById("registerPlus");
+    const papierkorb = document.getElementById("registerLoeschen");
+    function registerFenster() {
+      const n = bestand.register.length, breite = leiste.clientWidth;
+      if (!breite) return;
+      const i = bestand.register.findIndex(r => r.id === aktivesRegister);
+      const alle = n * 105 <= breite;
+      const voll = Math.max(1, Math.floor(breite / 105) - 1);
+      const start = alle ? 0 : Math.max(0, Math.min(n - voll, i - Math.floor((voll - 1) / 2)));
+      const links = start > 0, rechts = !alle && start + voll < n;
+      const w = alle ? Math.min(150, breite / n) : breite / (voll + (links ? .5 : 0) + (rechts ? .5 : 0));
+      leiste.style.setProperty("--kartenbreite", w + "px");
+      leiste.style.setProperty("--links", links ? "transparent" : "black");
+      leiste.style.setProperty("--rechts", rechts ? "transparent" : "black");
+      leiste.scrollLeft = (start - (links ? .5 : 0)) * w;
+    }
+    new ResizeObserver(registerFenster).observe(leiste);
+
+    function registerAnzeigen() {
+      leiste.replaceChildren(...bestand.register.map((r, i) => {
+        const taste = document.createElement("button");
+        taste.type = "button";
+        taste.id = "tab-" + r.id;
+        taste.dataset.register = r.id;
+        taste.setAttribute("role", "tab");
+        taste.setAttribute("aria-controls", "registerinhalt");
+        taste.dataset.name = r.name;
+        taste.textContent = (i + 1) + ". " + r.name;
+        taste.title = taste.textContent;
+        return taste;
+      }));
+      plus.disabled = bestand.register.length >= 10;
+    }
+    function editorSchliessen() {
+      nameFeld.hidden = true;
+      titel.parentElement.hidden = false;
+    }
+    function waehleRegister(id, beimZiehen = false) {
       if (!beimZiehen) beendeZug();
-      aktivesRegister = name;
-      for (const taste of registertasten) {
-        const aktiv = taste.dataset.register === name;
+      editorSchliessen();
+      aktivesRegister = id;
+      for (const taste of leiste.children) {
+        const aktiv = taste.dataset.register === id;
         taste.setAttribute("aria-selected", String(aktiv));
         taste.tabIndex = aktiv ? 0 : -1;
         if (aktiv) {
-          const titel = document.getElementById("registertitel");
-          titel.textContent = taste.textContent;
-          titel.dataset.register = name;
+          titel.textContent = taste.dataset.name;
+          titel.parentElement.title = "Meine Aufgaben " + taste.dataset.name;
           document.getElementById("registerinhalt").setAttribute("aria-labelledby", taste.id);
         }
       }
+      registerFenster();
       zeigeBestand(bestand);
       listenfenster.scrollTop = 0;
       aktualisiereListenstatus();
     }
-    registertasten.forEach((taste, i) => {
-      taste.addEventListener("click", () => {
-        if (aktivesRegister !== taste.dataset.register) waehleRegister(taste.dataset.register);
-      });
-      taste.addEventListener("keydown", event => {
-        const n = registertasten.length;
-        const ziel = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[event.key];
-        if (ziel === undefined) return;
-        event.preventDefault();
-        registertasten[ziel].focus();
-        registertasten[ziel].click();
-      });
+    function verwalten(register, listen, id) {
+      return aenderungSpeichern({ ...bestand, register, listen }, id);
+    }
+    function platzhalter(position, ausser = null) {
+      while (bestand.register.some(r => r.id !== ausser && namensschluessel(r.name) === "register " + position)) position++;
+      return "Register " + position;
+    }
+    plus.addEventListener("click", () => {
+      if (bestand.register.length >= 10) return;
+      const id = crypto.randomUUID(), name = platzhalter(bestand.register.length + 1);
+      verwalten([...bestand.register, { id, name }], { ...bestand.listen, [id]: [] }, id);
     });
+    papierkorb.addEventListener("click", () => {
+      if (bestand.register.length <= 1 || bestand.listen[aktivesRegister].length) return;
+      const i = bestand.register.findIndex(r => r.id === aktivesRegister);
+      const register = bestand.register.filter(r => r.id !== aktivesRegister);
+      const listen = { ...bestand.listen };
+      delete listen[aktivesRegister];
+      verwalten(register, listen, register[Math.min(i, register.length - 1)].id);
+    });
+    function bearbeiten() {
+      titel.parentElement.hidden = true;
+      nameFeld.hidden = false;
+      nameFeld.value = titel.textContent;
+      nameFeld.setCustomValidity("");
+      nameFeld.focus();
+      nameFeld.select();
+    }
+    function uebernehmeName() {
+      if (nameFeld.hidden) return;
+      const i = bestand.register.findIndex(r => r.id === aktivesRegister);
+      const name = nameFeld.value.trim() || platzhalter(i + 1, aktivesRegister);
+      if (bestand.register.some(r => r.id !== aktivesRegister && namensschluessel(r.name) === namensschluessel(name))) {
+        nameFeld.setCustomValidity("Dieser Registername ist bereits vergeben.");
+        nameFeld.reportValidity();
+        return;
+      }
+      if (name === titel.textContent) editorSchliessen();
+      else verwalten(bestand.register.map(r => r.id === aktivesRegister ? { ...r, name } : r), bestand.listen, aktivesRegister);
+    }
+    document.getElementById("registerStift").onclick = bearbeiten;
+    titel.ondblclick = bearbeiten;
+    nameFeld.oninput = () => nameFeld.setCustomValidity("");
+    nameFeld.onkeydown = e => {
+      if (e.key === "Escape") editorSchliessen();
+      if (e.key === "Enter") uebernehmeName();
+    };
+    nameFeld.onblur = uebernehmeName;
+    let letzterKlick = null;
+    function doppeltippen(e, element, aktion = bearbeiten) {
+      if (e.detail && letzterKlick?.element === element && e.timeStamp - letzterKlick.zeit < 430) aktion();
+      letzterKlick = e.detail ? { element, zeit: e.timeStamp } : null;
+    }
+    titel.onclick = e => doppeltippen(e, titel);
+    leiste.ondblclick = e => {
+      if (e.target.closest("[role=tab]")) bearbeiten();
+    };
+    leiste.onclick = e => {
+      const taste = e.target.closest("[role=tab]");
+      if (!taste) return;
+      const id = taste.dataset.register;
+      if (id !== aktivesRegister) waehleRegister(id);
+      doppeltippen(e, taste);
+    };
+    leiste.onkeydown = e => {
+      const i = bestand.register.findIndex(r => r.id === aktivesRegister);
+      const ziel = { ArrowRight: Math.min(i + 1, bestand.register.length - 1), ArrowLeft: Math.max(0, i - 1), Home: 0, End: bestand.register.length - 1 }[e.key];
+      if (ziel === undefined) return;
+      e.preventDefault();
+      waehleRegister(bestand.register[ziel].id);
+      leiste.children[ziel].focus({ preventScroll: true });
+    };
+    for (const flaeche of [leiste, listenfenster]) {
+      let start = null, klickBis = 0;
+      flaeche.addEventListener("pointerdown", e => {
+        klickBis = 0;
+        start = !zug && e.isPrimary && e.pointerType === "touch" && !e.target.closest("button:not([role=tab]),.inBearbeitung,input,textarea")
+          ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null;
+      });
+      flaeche.addEventListener("pointercancel", () => start = null);
+      flaeche.addEventListener("pointerup", e => {
+        if (!start || start.id !== e.pointerId) return;
+        const dx = e.clientX - start.x, dy = e.clientY - start.y;
+        start = null;
+        if (zug || Math.abs(dx) < 48 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+        klickBis = performance.now() + 450;
+        const i = bestand.register.findIndex(r => r.id === aktivesRegister);
+        const ziel = bestand.register[i + (dx < 0 ? 1 : -1)];
+        if (ziel) waehleRegister(ziel.id);
+      });
+      flaeche.addEventListener("click", e => {
+        if (performance.now() < klickBis) { e.preventDefault(); e.stopImmediatePropagation(); }
+      }, true);
+    }
     const zeilen = new WeakMap();
     let letzteFolgenummer = 0;
 
@@ -811,15 +1004,18 @@
     }
 
     function aktualisiereListenstatus() {
+      papierkorb.disabled = bestand.register.length <= 1 || bestand.listen[aktivesRegister].length > 0;
       leer.hidden = aufgaben.childElementCount > 0;
       undo.disabled = stand === 0;
       redo.disabled = stand === verlauf.length;
       aktualisiereZuletzt();
     }
 
+    let bearbeiteteAufgabe = null;
     function zeigeBestand(daten) {
       bestand = daten;
       const liste = bestand.listen[aktivesRegister];
+      if (bearbeiteteAufgabe && !liste.includes(bearbeiteteAufgabe.daten)) bearbeiteteAufgabe.schliessen();
       for (const [i, aufgabe] of liste.entries()) {
         let zeile = zeilen.get(aufgabe);
         if (!zeile) {
@@ -832,7 +1028,7 @@
       while (aufgaben.childElementCount > liste.length) aufgaben.lastElementChild.remove();
     }
 
-    function gespeichertAusfuehren(daten) {
+    function gespeichertAusfuehren(daten, auswahl = aktivesRegister) {
       beendeZug();
       try {
         speicher.speichern(daten);
@@ -841,17 +1037,27 @@
         datenfehler.hidden = false;
         return false;
       }
-      zeigeBestand(daten);
+      if (daten.register !== bestand.register) {
+        const i = bestand.register.findIndex(r => r.id === aktivesRegister);
+        bestand = daten;
+        registerAnzeigen();
+        const ziel = daten.register.find(r => r.id === auswahl) ?? daten.register[Math.max(0, Math.min(i, daten.register.length - 1))];
+        waehleRegister(ziel.id);
+      } else zeigeBestand(daten);
       datenfehler.hidden = true;
       return true;
     }
 
     function aenderungAusfuehren(listen) {
+      return aenderungSpeichern({ ...bestand, listen: { ...bestand.listen, ...listen } });
+    }
+
+    function aenderungSpeichern(vorwaerts, auswahl) {
       const rueckwaerts = bestand;
-      const vorwaerts = { ...bestand, listen: { ...bestand.listen, ...listen } };
-      if (!gespeichertAusfuehren(vorwaerts)) return false;
+      const alteAuswahl = auswahl === undefined ? undefined : aktivesRegister;
+      if (!gespeichertAusfuehren(vorwaerts, auswahl)) return false;
       verlauf.splice(stand);
-      verlauf.push({ vorwaerts, rueckwaerts });
+      verlauf.push({ vorwaerts, rueckwaerts, alteAuswahl, neueAuswahl: auswahl });
       if (verlauf.length > verlaufslimit) verlauf.shift();
       stand = verlauf.length;
       aktualisiereListenstatus();
@@ -861,7 +1067,7 @@
     function rueckgaengig() {
       if (stand === 0) return false;
       const aktion = verlauf[stand - 1];
-      if (!gespeichertAusfuehren(aktion.rueckwaerts)) return false;
+      if (!gespeichertAusfuehren(aktion.rueckwaerts, aktion.alteAuswahl)) return false;
       stand--;
       aktualisiereListenstatus();
       return true;
@@ -870,7 +1076,7 @@
     function wiederholen() {
       if (stand === verlauf.length) return false;
       const aktion = verlauf[stand];
-      if (!gespeichertAusfuehren(aktion.vorwaerts)) return false;
+      if (!gespeichertAusfuehren(aktion.vorwaerts, aktion.neueAuswahl)) return false;
       stand++;
       aktualisiereListenstatus();
       return true;
@@ -903,12 +1109,19 @@
 
     function befehlAusfuehren(text) {
       const satz = normalisiereBefehl(text);
-      const wechsel = /^verschiebe aufgabe (\S+) in register (heute|privat|geschäftlich)(?: auf platz (\S+))?$/.exec(satz);
+      const wechsel = /^verschiebe aufgabe (\S+) in register (.+)$/.exec(satz);
       if (wechsel) {
-        const register = wechsel[2] === "geschäftlich" ? "geschaeftlich" : wechsel[2];
-        const ende = bestand.listen[register].length + (aktivesRegister === register ? 0 : 1);
-        return aufgabeVerschieben(positionsnummer(wechsel[1]), wechsel[3] ? positionsnummer(wechsel[3]) : ende,
-          aktivesRegister, register);
+        const finde = name => bestand.register.find(r => namensschluessel(r.name) === namensschluessel(name));
+        let ziel = finde(wechsel[2]), position;
+        if (!ziel && /[.!]$/.test(text.trimEnd())) ziel = finde(wechsel[2] + text.trimEnd().at(-1));
+        if (!ziel) {
+          const mitPlatz = /^(.+) auf platz (\S+)$/.exec(wechsel[2]);
+          if (!mitPlatz || !(ziel = finde(mitPlatz[1]))) return false;
+          position = positionsnummer(mitPlatz[2]);
+          if (position === undefined) return false;
+        }
+        const ende = bestand.listen[ziel.id].length + (aktivesRegister === ziel.id ? 0 : 1);
+        return aufgabeVerschieben(positionsnummer(wechsel[1]), position ?? ende, aktivesRegister, ziel.id);
       }
       switch (satz) {
         case "rückgängig":
@@ -940,29 +1153,70 @@
       return Array.from(aufgaben.children).indexOf(eintrag) + 1;
     }
 
+    function ziehvorschauErstellen(quelle, start) {
+      const rand = quelle.getBoundingClientRect();
+      const nummernbreite = -parseFloat(getComputedStyle(quelle, "::before").left);
+      const vorschau = document.createElement("ol");
+      vorschau.className = "ziehvorschau";
+      vorschau.inert = true;
+      vorschau.setAttribute("aria-hidden", "true");
+      vorschau.start = start;
+      vorschau.style.paddingLeft = nummernbreite + "px";
+      vorschau.style.width = (rand.width + nummernbreite) + "px";
+      vorschau.append(quelle.cloneNode(true));
+      document.body.append(vorschau);
+      return vorschau;
+    }
+
+    function bewegeVorschau(amGriff = false) {
+      const { vorschau, x, y, griffX, griffY } = zug;
+      const rand = vorschau.getBoundingClientRect();
+      let oben = y - griffY;
+      if (!amGriff) {
+        const karte = zug.karte?.getBoundingClientRect();
+        let darueber = (karte?.top ?? y) - rand.height - 12;
+        let darunter = (karte?.bottom ?? y) + 12;
+        if (zug.position) {
+          const ziel = zug.ziel.getBoundingClientRect();
+          const linie = zug.ziel.dataset.ablage === "nach" ? ziel.bottom : ziel.top;
+          // Auch am Listen- oder Fensterrand soll die Vorschau die blaue Linie freilassen.
+          if (linie >= darueber - 8 && linie <= darueber + rand.height + 8) darueber = linie - rand.height - 8;
+          if (linie >= darunter - 8 && linie <= darunter + rand.height + 8) darunter = linie + 8;
+        }
+        oben = darueber >= 2 ? darueber : darunter;
+      }
+      vorschau.style.left = Math.max(2, Math.min(x - griffX, innerWidth - rand.width - 2)) + "px";
+      vorschau.style.top = Math.max(2, Math.min(oben, innerHeight - rand.height - 2)) + "px";
+    }
+
     function zeigeZiel() {
-      // Der Griff empfängt Zeigerereignisse auch außerhalb der Liste.
-      // Das Element unter dem Finger oder Mauszeiger bestimmt die tatsächliche Zielzeile.
+      // Die Vorschau lässt Treffer auf die darunterliegende Karte oder Zeile durch.
       const element = document.elementFromPoint(zug.x, zug.y);
-      const register = element?.closest('.registerleiste [role="tab"]')?.dataset.register;
+      const karte = element?.closest('.registerfenster [role="tab"]');
+      const register = karte?.dataset.register;
       if (register && register !== aktivesRegister) waehleRegister(register, true);
       const fremd = zug.register !== aktivesRegister;
+      zug.karte?.classList.remove("ziehregister");
+      zug.karte = fremd ? karte : null;
+      zug.karte?.classList.add("ziehregister");
       let ziel = element?.closest("#aufgaben > li");
-      if (fremd && !ziel && listenfenster.contains(element)) {
+      if (zug.karte) ziel = aufgaben.lastElementChild ?? leer;
+      else if (fremd && !ziel && listenfenster.contains(element)) {
         ziel = Array.from(aufgaben.children).find(zeile => zeile.getBoundingClientRect().bottom >= zug.y)
-          ?? aufgaben.lastElementChild;
+          ?? aufgaben.lastElementChild ?? leer;
       }
       if (zug.ziel !== ziel) zug.ziel?.removeAttribute("data-ablage");
       zug.ziel = ziel;
       zug.position = 0;
-      if (ziel && ziel !== zug.quelle) {
+      if (ziel === leer) {
+        leer.dataset.ablage = "vor";
+        zug.position = 1;
+      } else if (ziel && ziel !== zug.quelle) {
         const position = positionVon(ziel);
         const rand = ziel.getBoundingClientRect();
-        const davor = fremd ? zug.y < rand.top + rand.height / 2 : position < zug.start;
+        const davor = !zug.karte && (fremd ? zug.y < rand.top + rand.height / 2 : position < zug.start);
         ziel.dataset.ablage = davor ? "vor" : "nach";
         zug.position = position + (fremd && !davor ? 1 : 0);
-      } else if (fremd && listenfenster.contains(element)) {
-        zug.position = 1;
       }
     }
 
@@ -978,30 +1232,38 @@
       listenfenster.scrollTop += Math.sign(schritt) * Math.ceil(Math.abs(schritt) / 4);
       if (listenfenster.scrollTop !== vorher) {
         zeigeZiel();
+        bewegeVorschau();
         zug.frame = requestAnimationFrame(scrolleAmRand);
       }
     }
 
     function beendeZug() {
       if (!zug) return;
-      const { quelle, ziel, id, frame } = zug;
+      const { quelle, ziel, karte, vorschau, id, frame } = zug;
       zug = null;
       cancelAnimationFrame(frame);
       quelle.classList.remove("wird-gezogen");
       ziel?.removeAttribute("data-ablage");
+      karte?.classList.remove("ziehregister");
+      vorschau.remove();
       if (aufgaben.hasPointerCapture(id)) aufgaben.releasePointerCapture(id);
     }
 
     aufgaben.addEventListener("pointerdown", (ereignis) => {
       const griff = ereignis.target.closest(".ziehgriff");
-      if (!griff || zug || !ereignis.isPrimary || ereignis.button !== 0) return;
+      if (!griff || griff.disabled || zug || !ereignis.isPrimary || ereignis.button !== 0) return;
       ereignis.preventDefault();
       griff.focus({ preventScroll: true });
       const quelle = griff.closest("li");
-      zug = { id: ereignis.pointerId, register: aktivesRegister, start: positionVon(quelle), quelle, ziel: null, frame: 0,
+      const start = positionVon(quelle);
+      const vorschau = ziehvorschauErstellen(quelle, start);
+      const rand = quelle.getBoundingClientRect();
+      zug = { id: ereignis.pointerId, register: aktivesRegister, start, quelle, vorschau, ziel: null, frame: 0,
+        griffX: ereignis.clientX - rand.left + parseFloat(vorschau.style.paddingLeft), griffY: ereignis.clientY - rand.top,
         x: ereignis.clientX, y: ereignis.clientY };
       aufgaben.setPointerCapture(zug.id);
       quelle.classList.add("wird-gezogen");
+      bewegeVorschau(true);
       zeigeZiel();
     });
 
@@ -1010,14 +1272,17 @@
       zug.x = ereignis.clientX;
       zug.y = ereignis.clientY;
       zeigeZiel();
+      bewegeVorschau();
       if (!zug.frame) zug.frame = requestAnimationFrame(scrolleAmRand);
     });
 
     aufgaben.addEventListener("pointerup", (ereignis) => {
       if (zug?.id !== ereignis.pointerId) return;
+      // Beim Öffnen einer Randkarte rückt die Leiste unter dem ruhenden Zeiger weiter.
+      const aufMarkierterKarte = zug.karte && Math.abs(zug.x - ereignis.clientX) < 1 && Math.abs(zug.y - ereignis.clientY) < 1;
       zug.x = ereignis.clientX;
       zug.y = ereignis.clientY;
-      zeigeZiel();
+      if (!aufMarkierterKarte) zeigeZiel();
       const { start, register, position } = zug;
       beendeZug();
       if (position) aufgabeVerschieben(start, position, register, aktivesRegister);
@@ -1082,14 +1347,12 @@
       if (text === "") {
         fehler.hidden = false;
         eingabe.setAttribute("aria-invalid", "true");
-        eingabe.focus();
         zeigeZuletzt(true);
         return;
       }
 
       if (!aufgabeHinzufuegen(text)) return;
       eingabe.value = "";
-      eingabe.focus();
       zeigeZuletzt(sitzung?.modus === "diktat");
     });
 
@@ -1108,6 +1371,89 @@
       return gespeichert;
     }
 
+    // Nach einem Moduswechsel kann unter dem zweiten Tipp bereits eine andere Aktion liegen.
+    let letzterSymbolklick = null;
+    aufgaben.addEventListener("click", e => {
+      if (!e.detail || !e.target.closest(".zeilentasten button")) return;
+      const alt = letzterSymbolklick;
+      letzterSymbolklick = { x: e.clientX, y: e.clientY, zeit: e.timeStamp };
+      if (alt && e.timeStamp - alt.zeit < 430 && Math.hypot(e.clientX - alt.x, e.clientY - alt.y) < 8) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }, true);
+
+    function zeilentaste(symbol, label, klasse) {
+      const taste = document.createElement("button");
+      taste.type = "button";
+      taste.className = klasse;
+      taste.textContent = symbol;
+      taste.title = label;
+      taste.setAttribute("aria-label", label);
+      return taste;
+    }
+
+    function textBearbeiten(daten, eintrag) {
+      if (zug || eintrag.parentElement !== aufgaben || bearbeiteteAufgabe?.daten === daten) return;
+      bearbeiteteAufgabe?.schliessen();
+      const zeile = eintrag.querySelector(".aufgabe"), text = zeile.querySelector(".aufgabentext");
+      const griff = zeile.querySelector(".ziehgriff"), tasten = zeile.querySelector(".zeilentasten");
+      const anzeigen = [...tasten.children];
+      const feld = document.createElement("textarea");
+      feld.rows = 1;
+      feld.enterKeyHint = "done";
+      feld.setAttribute("aria-label", "Aufgabentext bearbeiten");
+      feld.value = daten.text;
+      const anfang = feld.value;
+      const ok = zeilentaste("✓", "Änderung bestätigen", "bestaetigen");
+      const abbruch = zeilentaste("×", "Bearbeitung abbrechen", "abbrechen");
+      function schliessen() {
+        bearbeiteteAufgabe = null;
+        eintrag.classList.remove("inBearbeitung");
+        griff.disabled = false;
+        feld.remove();
+        text.hidden = false;
+        tasten.replaceChildren(...anzeigen);
+      }
+      function abbrechen() {
+        schliessen();
+        anzeigen[0].focus({ preventScroll: true });
+      }
+      function bestaetigen() {
+        const neu = feld.value.trim();
+        if (!neu) {
+          feld.setCustomValidity("Bitte gib einen Aufgabentext ein.");
+          feld.focus();
+          feld.reportValidity();
+          return;
+        }
+        if (feld.value === anfang || neu === daten.text) return abbrechen();
+        const liste = bestand.listen[aktivesRegister];
+        if (!liste.includes(daten)) return schliessen();
+        const geaendert = { ...daten, text: neu };
+        const erfolgt = aenderungAusfuehren({ [aktivesRegister]: liste.map(a => a === daten ? geaendert : a) });
+        if (!erfolgt) return abbrechen();
+        zeilen.get(geaendert).querySelector(".bearbeiten").focus({ preventScroll: true });
+      }
+      feld.oninput = () => { feld.setCustomValidity(""); letzterSymbolklick = null; };
+      feld.onkeydown = e => {
+        if (e.isComposing || !["Enter", "Escape"].includes(e.key)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.key === "Enter") bestaetigen(); else abbrechen();
+      };
+      ok.onclick = bestaetigen;
+      abbruch.onclick = abbrechen;
+      bearbeiteteAufgabe = { daten, schliessen };
+      eintrag.classList.add("inBearbeitung");
+      griff.disabled = true;
+      text.hidden = true;
+      text.after(feld);
+      tasten.replaceChildren(ok, abbruch);
+      feld.focus();
+      feld.select();
+    }
+
     function erstelleZeile(daten) {
       const { text } = daten;
       const eintrag = document.createElement("li");
@@ -1119,20 +1465,28 @@
       griff.title = "Zum Verschieben ziehen oder die Pfeiltasten ↑ und ↓ verwenden";
       griff.setAttribute("aria-label", "Aufgabe verschieben: " + text);
       const beschriftung = document.createElement("span");
+      beschriftung.className = "aufgabentext";
       beschriftung.textContent = text;
-
-      const loeschen = document.createElement("button");
-      loeschen.type = "button";
-      loeschen.className = "loeschen";
-      loeschen.textContent = "Löschen";
-      loeschen.setAttribute("aria-label", "Aufgabe löschen: " + text);
+      const oeffnen = () => textBearbeiten(daten, eintrag);
+      eintrag.ondblclick = e => {
+        if (!e.target.closest("button,textarea,.zeilentasten")) oeffnen();
+      };
+      eintrag.onclick = e => {
+        if (!e.target.closest("button,textarea,.zeilentasten")) doppeltippen(e, eintrag, oeffnen);
+      };
+      const tasten = document.createElement("div");
+      tasten.className = "zeilentasten";
+      const stift = zeilentaste("✎", "Aufgabe bearbeiten: " + text, "bearbeiten");
+      stift.onclick = oeffnen;
+      const loeschen = zeilentaste("🗑", "Aufgabe löschen: " + text, "loeschen");
       loeschen.addEventListener("click", () => {
-        aufgabeLoeschen(eintrag);
-        eingabe.focus();
+        const hatteFokus = document.activeElement === loeschen;
+        if (aufgabeLoeschen(eintrag) && hatteFokus) listenfenster.focus({ preventScroll: true });
         zeigeZuletzt(sitzung?.modus === "diktat");
       });
 
-      zeile.append(griff, beschriftung, loeschen);
+      tasten.append(stift, loeschen);
+      zeile.append(griff, beschriftung, tasten);
       eintrag.append(zeile);
       return eintrag;
     }
@@ -1140,7 +1494,9 @@
     try {
       const { daten, migration } = speicher.laden();
       bestand = daten;
-      waehleRegister(daten.listen.heute.length ? "heute" : "privat");
+      registerAnzeigen();
+      const [erstes, zweites] = daten.register;
+      waehleRegister(!daten.listen[erstes.id].length && zweites ? zweites.id : erstes.id);
       for (const liste of Object.values(daten.listen)) {
         for (const a of liste) letzteFolgenummer = Math.max(letzteFolgenummer, a.folge);
       }
@@ -1151,6 +1507,7 @@
       }
       aktualisiereListenstatus();
     } catch {
+      registerAnzeigen();
       waehleRegister("privat");
       datenfehler.textContent = "Aufgaben konnten nicht geladen werden. Die gespeicherten Daten bleiben geschützt. Prüfe die Website-Daten und die Speicherfreigabe.";
       datenfehler.hidden = false;
@@ -1160,23 +1517,47 @@
     // Der Adapter kapselt Sprachpakete, Betriebsart und die native Erkennungsinstanz.
     function browserSprachdienst(modus) {
       const API = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let probe;
+      try { if (typeof API === "function") probe = new API(); } catch { /* Schnittstelle vom Browser gesperrt. */ }
+      const vorhanden = typeof probe?.start === "function";
+      const lokalPruefbar = vorhanden && "processLocally" in probe && typeof API.available === "function";
+      const profile = vorhanden && "quality" in probe;
       const bevorzugt = modus === "diktat" ? "dictation" : "command";
       let qualitaet = bevorzugt;
-      const optionen = profil => ({ langs: ["de-DE"], processLocally: true, quality: profil });
-      async function profilstatus(profil) {
-        if (typeof API?.available !== "function" || !("processLocally" in new API())) return "unavailable";
-        return API.available(optionen(profil));
+      const optionen = (profil, lokal = true) => ({
+        langs: ["de-DE"], processLocally: lokal, ...(profile ? { quality: profil } : {})
+      });
+      async function statusPruefen(profil, lokal) {
+        let timer;
+        try {
+          return await Promise.race([API.available(optionen(profil, lokal)),
+            new Promise(resolve => { timer = setTimeout(() => resolve("prueffehler"), 2500); })]);
+        } catch { return "prueffehler"; }
+        finally { clearTimeout(timer); }
+      }
+      function profilstatus(profil) {
+        return lokalPruefbar ? statusPruefen(profil, true) : Promise.resolve("unavailable");
       }
       return {
-        vorhanden: Boolean(API),
-        installierbar: typeof API?.install === "function",
+        vorhanden, lokalPruefbar, profile,
+        installierbar: lokalPruefbar && typeof API.install === "function",
         profilstatus,
+        async browserstatus() {
+          qualitaet = bevorzugt;
+          if (!vorhanden) return "unavailable";
+          if (typeof API?.available !== "function") return "unbekannt";
+          const status = await statusPruefen(bevorzugt, false);
+          if (status !== "unavailable" || !profile || bevorzugt !== "dictation") return status;
+          const kurz = await statusPruefen("command", false);
+          if (kurz === "available") qualitaet = "command";
+          return kurz;
+        },
         get kurzprofil() { return modus === "diktat" && qualitaet === "command"; },
         async lokalstatus() {
           qualitaet = bevorzugt;
-          const status = await profilstatus(bevorzugt).catch(() => "prueffehler");
-          if (status === "available" || bevorzugt === "command") return status;
-          const kurz = await profilstatus("command").catch(() => "prueffehler");
+          const status = await profilstatus(bevorzugt);
+          if (status === "available" || !profile || bevorzugt === "command") return status;
+          const kurz = await profilstatus("command");
           const keinDiktat = status === "unavailable" || status === "prueffehler";
           if (kurz === "available" || (keinDiktat && ["downloadable", "downloading"].includes(kurz))) {
             qualitaet = "command";
@@ -1271,7 +1652,7 @@
         sprachelement("speicherstatus").textContent = onlineOption.checked ? "Online-Freigabe gespeichert." : "Online-Freigabe widerrufen.";
       } catch {
         onlineLokalGesperrt = true;
-        sprachelement("speicherstatus").textContent = "Online ist hier ausgeschaltet. Speichern fehlgeschlagen. Für einen dauerhaften Widerruf lösche die Website-Daten in Chrome.";
+        sprachelement("speicherstatus").textContent = "Speichern fehlgeschlagen. Online ist für diese Sitzung aus. Prüfe die Freigabe beim nächsten Start erneut.";
       }
       onlineEinstellungAnzeigen();
     });
@@ -1287,27 +1668,33 @@
       unavailable: "Dieses deutsche Sprachprofil ist in diesem Browser nicht verfügbar.",
     };
     const profilPruefungen = [];
+    const offlinePakete = sprachelement("offlinePakete");
+    const offlineInfo = sprachelement("offlineinfo");
+    let profilAktualisierung = 0;
     for (const zeile of document.querySelectorAll("[data-profil]")) {
       const profil = zeile.dataset.profil;
       const statusfeld = zeile.querySelector("p");
       const taste = zeile.querySelector("button");
       let abfrage = 0;
       let installiertGerade = false;
-      async function pruefen() {
+      async function pruefen(dienst) {
         if (installiertGerade) return;
         const id = ++abfrage;
-        const dienst = browserSprachdienst(profil === "command" ? "kommando" : "diktat");
+        taste.hidden = true;
         taste.disabled = true;
-        statusfeld.textContent = "Wird geprüft …";
-        try {
-          const status = await dienst.profilstatus(profil);
-          if (abfrage !== id) return;
-          statusfeld.textContent = paketStatus[status] ?? "Der Browser meldet keinen eindeutigen Profilstatus.";
-          if (status === "downloadable" && !dienst.installierbar) statusfeld.textContent += " Dieser Browser bietet hier keine Installation an.";
-          taste.disabled = status !== "downloadable" || !dienst.installierbar;
-        } catch {
-          if (abfrage === id) statusfeld.textContent = "Der Browser konnte dieses Profil nicht prüfen.";
+        if (!dienst.lokalPruefbar || (!dienst.profile && profil === "dictation")) {
+          zeile.hidden = true;
+          return;
         }
+        zeile.querySelector("strong").textContent = !dienst.profile ? "Deutsch" :
+          profil === "command" ? "Kurze Sprachbefehle" : "Längere Diktate";
+        statusfeld.textContent = "Wird geprüft …";
+        const status = await dienst.profilstatus(profil);
+        if (abfrage !== id) return;
+        zeile.hidden = status === "unavailable" || (status === "downloadable" && !dienst.installierbar);
+        statusfeld.textContent = paketStatus[status] ?? "Der Browser konnte dieses Profil nicht prüfen.";
+        taste.disabled = status !== "downloadable" || !dienst.installierbar;
+        taste.hidden = taste.disabled;
       }
       profilPruefungen.push(pruefen);
       taste.addEventListener("click", async () => {
@@ -1327,8 +1714,21 @@
         }
       });
     }
-    function profileAktualisieren() {
-      for (const pruefen of profilPruefungen) pruefen();
+    async function profileAktualisieren() {
+      const id = ++profilAktualisierung;
+      const dienst = browserSprachdienst("kommando");
+      onlineOption.disabled = !dienst.vorhanden && !onlineErlaubt();
+      sprachelement("mikrofonFreigeben").hidden = !dienst.vorhanden || !navigator.mediaDevices?.getUserMedia;
+      await Promise.all(profilPruefungen.map(pruefen => pruefen(dienst)));
+      if (id !== profilAktualisierung) return;
+      offlinePakete.hidden = !offlinePakete.querySelector("[data-profil]:not([hidden])");
+      offlineInfo.textContent = !dienst.vorhanden ? "Dieser Browser bietet keine Spracherkennung an. Aufgaben kannst du eintippen." :
+        offlinePakete.hidden ? "Deutsche Offline-Erkennung steht hier nicht bereit." : "";
+      const status = await dienst.browserstatus();
+      if (id !== profilAktualisierung) return;
+      sprachelement("dienststatus").textContent = status === "available" ? "Der Browser unterstützt Deutsch." :
+        ["unavailable", "downloadable", "downloading"].includes(status) ? "Der Browser meldet keinen bereiten Dienst für deutsche Befehle." :
+        "Ob der Sprachdienst bereitsteht, zeigt sich beim Aufnahmestart.";
     }
     sprachelement("profilePruefen").addEventListener("click", profileAktualisieren);
 
@@ -1338,9 +1738,9 @@
       try {
         mikrofonrecht = await navigator.permissions.query({ name: "microphone" });
         const anzeigen = () => {
-          const meldungen = { granted: "Mikrofonzugriff in Chrome zugelassen.",
-            denied: "Mikrofonzugriff blockiert. Prüfe die Website-Einstellungen und die Mikrofonfreigabe von Windows.",
-            prompt: "Chrome fragt bei der Freigabe nach. Für weitere Besuche „Beim Besuch der Website zulassen“ wählen." };
+          const meldungen = { granted: "Mikrofonzugriff zugelassen.",
+            denied: "Mikrofonzugriff blockiert. Prüfe die Mikrofonfreigabe für diese Website und in den Geräteeinstellungen.",
+            prompt: "Der Browser fragt bei der ersten Freigabe nach." };
           mikrofonstatus.textContent = meldungen[mikrofonrecht.state];
         };
         mikrofonrecht.onchange = anzeigen;
@@ -1356,8 +1756,8 @@
         await mikrofonstatusPruefen();
       } catch (fehler) {
         mikrofonstatus.textContent = fehler.name === "NotAllowedError"
-          ? "Mikrofon nicht freigegeben. Öffne links neben der Adresse die Website-Einstellungen und prüfe „Mikrofon“."
-          : "Mikrofon nicht erreichbar. Prüfe das Eingabegerät, die Systemeinstellungen und die Localhost-Adresse.";
+          ? "Mikrofon nicht freigegeben. Prüfe die Berechtigungen für Browser und Website."
+          : "Mikrofon nicht erreichbar. Prüfe das Mikrofon und die Geräteeinstellungen.";
       } finally { taste.disabled = false; }
     });
     einstellungen.addEventListener("toggle", () => {
@@ -1395,7 +1795,10 @@
       const lauf = s.lauf;
       s.lauf = null;
       s.neustart = null;
-      if (lauf) lauf.erkennung.abort();
+      if (lauf) {
+        clearTimeout(lauf.startfrist);
+        try { lauf.erkennung.abort(); } catch { /* Der Browser kann den Lauf bereits beendet haben. */ }
+      }
     }
 
     function pausiere(s, meldung) {
@@ -1436,6 +1839,7 @@
         }
         erkennung.onstart = () => {
           if (!aktuell()) return;
+          clearTimeout(lauf.startfrist);
           s.phase = "aufnahme";
           verfahren.textContent = s.lokal ? "Verfahren: lokal auf diesem Gerät" + (s.dienst.kurzprofil ? " · Kurztextprofil" : "")
             : "Browserdienst · Online erlaubt";
@@ -1461,17 +1865,25 @@
         };
         erkennung.onend = () => {
           if (!aktuell()) return;
+          clearTimeout(lauf.startfrist);
           s.lauf = null;
           pausiere(s, "Der Browser hat die Aufnahme beendet.");
         };
         erkennung.onerror = ereignis => {
           if (!aktuell()) return;
           s.onlineAlternative = s.lokal && ereignis.error === "language-not-supported";
-          pausiere(s, sprachfehler[ereignis.error] || "Technischer Fehler bei der Spracherkennung.");
+          let meldung = sprachfehler[ereignis.error] || "Technischer Fehler bei der Spracherkennung.";
+          if (!s.lokal && ereignis.error === "network") meldung = "Sprachdienst nicht erreichbar. Prüfe die Internetverbindung.";
+          if (s.onlineAlternative && !onlineErlaubt()) meldung = "Offline nicht bereit. Für Sprache bitte Online-Erkennung erlauben.";
+          pausiere(s, meldung);
         };
         sprachansicht();
+        if (!s.lokal) lauf.startfrist = setTimeout(() => {
+          if (aktuell()) pausiere(s, "Der Sprachdienst antwortet nicht. Bitte versuche es erneut.");
+        }, 20000);
         erkennung.start();
       } catch (fehler) {
+        clearTimeout(s.lauf?.startfrist);
         s.lauf = null;
         pausiere(s, fehler.name === "NotAllowedError" ? sprachfehler["not-allowed"] : "Die Spracherkennung konnte nicht starten.");
       }
@@ -1486,7 +1898,23 @@
       sprachansicht();
     }
 
+    async function pruefeBrowserdienst(s) {
+      s.lokal = false;
+      s.phase = "pruefen";
+      verfahren.textContent = "Browserdienst wird geprüft …";
+      sprachansicht();
+      const status = await s.dienst.browserstatus();
+      if (sitzung !== s || s.phase !== "pruefen") return;
+      if (["unavailable", "downloadable", "downloading"].includes(status)) {
+        pausiere(s, "Der Browser meldet keinen einsatzbereiten deutschen Sprachdienst.");
+      } else {
+        // Ältere Browser können den Dienst erst beim tatsächlichen Start prüfen.
+        starteLauf(s);
+      }
+    }
+
     async function pruefeLokal(s) {
+      const fortsetzen = s.phase === "pause";
       s.phase = "pruefen";
       verfahren.textContent = "Lokales Profil wird geprüft …";
       sprachansicht();
@@ -1509,12 +1937,17 @@
       const paket = status === "downloadable" || status === "downloading";
       const zusatz = s.dienst.kurzprofil && paket ? " Das verfügbare Profil ist für kurze Äußerungen ausgelegt." : "";
       if (s.dienst.vorhanden && onlineErlaubt()) {
-        s.lokal = false;
         s.lokalHinweis = hinweis + zusatz;
-        starteLauf(s);
+        await pruefeBrowserdienst(s);
         return;
       }
-      bieteVerfahrenAn(s, hinweis, paket, hinweis + zusatz);
+      const kurz = !s.dienst.vorhanden ? hinweis : paket && s.dienst.installierbar
+        ? "Sprachpaket bereitstellen oder Online-Erkennung erlauben."
+        : "Offline nicht bereit. Für Sprache bitte Online-Erkennung erlauben.";
+      if (fortsetzen) {
+        pausiere(s, kurz);
+        einstellungen.open = true;
+      } else bieteVerfahrenAn(s, kurz, paket, hinweis + zusatz);
     }
 
     function schliesseSprache(s) {
@@ -1587,9 +2020,12 @@
     });
     sprachelement("fortsetzen").addEventListener("click", () => {
       if (sitzung?.phase !== "pause") return;
-      if (sitzung.onlineAlternative && sitzung.lokal && onlineErlaubt()) {
-        sitzung.lokal = false;
-        starteLauf(sitzung);
+      if (sitzung.onlineAlternative && sitzung.lokal) {
+        if (onlineErlaubt()) pruefeBrowserdienst(sitzung);
+        else {
+          einstellungen.open = true;
+          onlineOption.focus();
+        }
         return;
       }
       if (sitzung.lokal === false) pruefeLokal(sitzung);
@@ -1610,6 +2046,7 @@
       // Mit einem frischen Ergebnisstrom können auch noch gar nicht gelieferte
       // Ergebnisse vor dem Leeren nicht in den neuen Entwurf gelangen.
       const alt = s.lauf;
+      clearTimeout(alt.startfrist);
       s.lauf = null;
       s.neustart = alt;
       const frist = setTimeout(() => {
