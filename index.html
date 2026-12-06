@@ -118,17 +118,7 @@
     li::marker { color: #21695d; font-weight: 650; }
     .aufgabe { align-items: center; gap: 0.5rem; }
     .aufgabe span { flex: 1; overflow-wrap: anywhere; min-width: 0; }
-    .ziehgriff {
-      flex: 0 0 44px; height: 44px; padding: 0;
-      border: 1px solid transparent; background: transparent; color: #52636e;
-      cursor: grab; touch-action: none; user-select: none; -webkit-touch-callout: none;
-    }
-    .ziehgriff::before {
-      content: ""; display: inline-block; width: 14px; height: 21px;
-      vertical-align: middle;
-      background: radial-gradient(circle, currentColor 2px, transparent 2.5px) 0 0 / 7px 7px;
-    }
-    .ziehgriff:hover, .wird-gezogen .ziehgriff { background: #e6f2ef; color: #184f46; }
+    #aufgaben > li:not(.inBearbeitung) { cursor: grab; user-select:none; -webkit-touch-callout:none; }
     .wird-gezogen { opacity: 0; cursor: grabbing; }
     .ziehvorschau {
       position: fixed; z-index: 20; pointer-events: none; user-select: none;
@@ -158,7 +148,6 @@
       .liste:has(#zuletzt:not([hidden])) :is(#listenfenster,.ansicht-listenfenster) { padding-inline: 0.25rem; scrollbar-gutter: auto; scrollbar-width: thin; }
       .liste:has(#zuletzt:not([hidden])) ol { padding-left: 1.65rem; }
       .liste:has(#zuletzt:not([hidden])) .aufgabe { gap: 0.2rem; }
-      .liste:has(#zuletzt:not([hidden])) .ziehgriff { flex-basis: 34px; }
       .liste:has(#zuletzt:not([hidden])) .loeschen { padding-inline: 0.35rem; font-size: 0.8rem; min-height: 44px; }
     }
     @media (max-width: 23rem), (max-height: 32rem) {
@@ -210,7 +199,6 @@
     :is(#aufgaben,.ansicht-aufgaben) > li { position: relative; isolation: isolate; border: 0; background: transparent; box-shadow: none; }
     :is(#aufgaben,.ansicht-aufgaben) > li::before { content: ""; position: absolute; z-index: -1; inset: 0 0 0 -2.1rem;
       border: 1px solid var(--linie); border-radius: 0.65rem; background: #fcf7f2; pointer-events: none; }
-    .ziehgriff::before { color: #303438; }
     #spracheinstellungen summary { list-style: none; }
     #spracheinstellungen summary::-webkit-details-marker { display: none; }
     #entwurf::placeholder { color: #807b77; font-size: clamp(0.72rem, 2vw, 0.85rem); line-height: 1.05; }
@@ -436,6 +424,46 @@
       #registertitel { display: block; overflow: hidden; text-overflow: ellipsis; }
     }
   </style>
+<style>
+    :root { --aufgabenfarbe:#e9dfd6; --symbolgrund:#303438; --symbolfarbe:white; }
+    :is(#aufgaben,.ansicht-aufgaben)>li::before { border:0; background:var(--aufgabenfarbe); pointer-events:auto; }
+    .ziehvorschau { background:var(--aufgabenfarbe); outline:0; overflow-wrap:anywhere; }
+    .ziehvorschau li { padding-right:.5rem; }
+    .ziehvorschau .aufgabentext { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:5; overflow:hidden; }
+    .zeilentasten svg,.titelgruppe svg { width:1.15rem; height:1.15rem; vertical-align:middle; pointer-events:none; }
+    .zeilentasten :is(.bearbeiten,.loeschen) { border:0; background:var(--symbolgrund); color:var(--symbolfarbe); }
+    .registerleiste { border-bottom-color:transparent; background:linear-gradient(var(--linie),var(--linie)) bottom / 100% 1px no-repeat; }
+    .registerfenster button[aria-selected=true] { background:var(--papier); border-bottom-color:var(--papier); }
+    .registerfenster { margin-bottom:-1px; }
+    .bedienbereich .sprachstatus { display:grid; grid-template-columns:minmax(0,.91fr) minmax(0,1.09fr); }
+    .bedienbereich .sprachstatus .texttitel { display:block; }
+    .sprachstatus strong { grid-row:1; }
+    .sprachdetails { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:.1rem .6rem; }
+    .sprachdetails:has(#sprachmeldung:empty):has(#verfahren[hidden]) { display:none; }
+    @media (orientation:landscape) and (max-height:30rem) and (min-width:42rem) {
+      .bedienbereich:has(#verfahren:not([hidden])) .sprachstatus {
+        display:flex; padding-inline:.4rem; gap:.1rem .4rem;
+      }
+      .sprachstatus .texttitel { flex:0 0 calc(45.5% - .4rem); }
+      .sprachdetails { flex:1; }
+    }
+  </style>
+<style>
+    :root[data-dunkel] { color-scheme:dark; --papier:#191b1d; --karte:#27292b; --linie:#696c70; --tinte:#f1eeeb;
+      --aufgabenfarbe:#333639; --symbolgrund:#dddfe1; --symbolfarbe:#202224; }
+    [data-dunkel] :is(.registerleiste button,.sprachmuster p,.entwurfsaktionen button,.ziehvorschau),
+    [data-dunkel] .zeilentasten button:not(.bearbeiten,.loeschen), [data-dunkel] #zuletzt li,
+    [data-dunkel] #spracheinstellungen button, [data-dunkel] #eingabe, [data-dunkel] #entwurf {color:var(--tinte);background:var(--aufgabenfarbe);}
+    [data-dunkel] .titelgruppe :is(h1,button),[data-dunkel] #registertitel {color:var(--tinte);background:transparent;}
+    [data-dunkel] .registerfenster button[aria-selected=true] {background:var(--papier);}
+    [data-dunkel] :is(.verlaufsleiste button,.mikrotasten button,.hinzufuegen):enabled {background:var(--symbolgrund);color:var(--symbolfarbe);}
+    [data-dunkel] .mikrotasten button[aria-pressed=true]:enabled {background:#943e38;color:white;}
+    [data-dunkel] :is(#aufgaben,.ansicht-aufgaben)>li::marker {color:var(--tinte);}
+    [data-dunkel] :is(#fehler,#datenfehler) {color:#ffb1a9;background:var(--karte);}
+    [data-dunkel] .ziehvorschau li::marker {color:var(--tinte);}
+    [data-dunkel] #entwurf::placeholder {color:#bcb9b6;}
+  </style>
+  <script>try { if (localStorage.getItem("todo.dunkel") === "ja") document.documentElement.dataset.dunkel = ""; } catch {}</script>
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="theme-color" content="#f7f1eb">
   <script>
@@ -446,6 +474,10 @@
   </script>
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <symbol id="symbol-stift" viewBox="0 0 24 24"><path fill="currentColor" d="m4 16 11-11 4 4L8 20l-5 1z M16 4l2-2 4 4-2 2z"/></symbol>
+    <symbol id="symbol-korb" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 6h18M9 6V3h6v3M6 9l1 12h10l1-12"/></symbol>
+  </defs></svg>
   <main>
     <div class="registerleiste">
       <div class="registerfenster" role="tablist" aria-label="Aufgabenregister"></div>
@@ -453,10 +485,10 @@
     </div>
     <header class="kopf">
       <div class="titelgruppe">
-        <h1>Meine Aufgaben <span id="registertitel"></span></h1>
+        <h1><span id="registertitel"></span></h1>
         <input hidden id="registername" aria-label="Registername" autocomplete="off">
-        <button type="button" id="registerStift" aria-label="Register umbenennen" title="Register umbenennen">✎</button>
-        <button type="button" id="registerLoeschen" aria-label="Leeres Register löschen" title="Leeres Register löschen">🗑</button>
+        <button type="button" id="registerStift" aria-label="Register umbenennen" title="Register umbenennen"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#symbol-stift"/></svg></button>
+        <button type="button" id="registerLoeschen" aria-label="Leeres Register löschen" title="Leeres Register löschen"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#symbol-korb"/></svg></button>
       </div>
       <div class="verlaufsleiste">
         <button type="button" id="undo" title="Rückgängig" aria-label="Rückgängig" disabled><span aria-hidden="true">↶</span></button>
@@ -479,8 +511,7 @@
       <p id="datenfehler" role="alert" hidden></p>
       <div class="sprachstatus" role="status">
         <strong class="texttitel">Texteingabe</strong><strong>Sprachaufnahme</strong>
-        <p id="sprachmeldung"></p>
-        <p id="verfahren" hidden></p>
+        <div class="sprachdetails"><p id="sprachmeldung"></p><p id="verfahren" hidden></p></div>
       </div>
       <div class="eingaberahmen"><div class="eingabescroller">
         <div class="weitereEingaben">
@@ -494,7 +525,8 @@
           <p id="fehler" role="alert" hidden>Bitte gib eine Aufgabe ein.</p>
         </form>
         <details id="spracheinstellungen">
-          <summary><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#303438" stroke-width="1.7" stroke-linejoin="round"><path d="m9.7 2-.5 2.3-1.6.9-2.2-.7-2.3 3.9 1.7 1.6v2l-1.7 1.6 2.3 4 2.2-.7 1.6.9.5 2.3h4.6l.5-2.3 1.6-.9 2.2.7 2.3-4-1.7-1.6v-2l1.7-1.6-2.3-3.9-2.2.7-1.6-.9-.5-2.3z"/><circle cx="12" cy="11" r="3.3"/></svg> Spracheinstellungen</summary>
+          <summary><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="m9.7 2-.5 2.3-1.6.9-2.2-.7-2.3 3.9 1.7 1.6v2l-1.7 1.6 2.3 4 2.2-.7 1.6.9.5 2.3h4.6l.5-2.3 1.6-.9 2.2.7 2.3-4-1.7-1.6v-2l1.7-1.6-2.3-3.9-2.2.7-1.6-.9-.5-2.3z"/><circle cx="12" cy="11" r="3.3"/></svg> Einstellungen</summary>
+          <label><input id="dunkelmodus" type="checkbox"> Dark Mode</label>
           <label><input type="checkbox" id="onlineZulassen" aria-describedby="onlineinfo"> Online-Spracherkennung erlauben</label>
           <p id="onlineinfo">Mit deiner Freigabe darf der Browser Sprache an seinen Dienst senden, wenn Deutsch offline nicht bereitsteht. Die Wahl bleibt für diese App-Adresse gespeichert. <span id="dienststatus"></span></p>
           <p id="speicherstatus" role="status"></p>
@@ -549,7 +581,7 @@
           <button type="button" id="vorbereitungBeenden" hidden>Vorbereitung beenden</button>
           <button type="button" id="sprachpaket" hidden>Deutschpaket bereitstellen</button>
           <div id="onlinewahl" hidden>
-            <button type="button" id="sprachwahl">Spracheinstellungen öffnen</button>
+            <button type="button" id="sprachwahl">Einstellungen öffnen</button>
           </div>
           </div>
           <div class="fortsetzplatz"><button type="button" id="fortsetzen" aria-label="Aufnahme fortsetzen" hidden>Fortsetzen</button></div>
@@ -866,7 +898,7 @@
         taste.tabIndex = aktiv ? 0 : -1;
         if (aktiv) {
           titel.textContent = taste.dataset.name;
-          titel.parentElement.title = "Meine Aufgaben " + taste.dataset.name;
+          titel.parentElement.title = taste.dataset.name;
           document.getElementById("registerinhalt").setAttribute("aria-labelledby", taste.id);
         }
       }
@@ -1246,7 +1278,12 @@
       return verschiebebefehlAusfuehren(text);
     }
 
-    let zug = null;
+    const gesten = { halten:350, toleranz:6, neutral:40, folgepause:1000, vorschaubreite:.8 };
+    let zug = null, druck = null;
+    function halteversuchBeenden() {
+      if (druck) clearTimeout(druck.timer);
+      druck = null;
+    }
 
     function positionVon(eintrag) {
       return Array.from(aufgaben.children).indexOf(eintrag) + 1;
@@ -1261,8 +1298,13 @@
       vorschau.setAttribute("aria-hidden", "true");
       vorschau.start = start;
       vorschau.style.paddingLeft = nummernbreite + "px";
-      vorschau.style.width = (rand.width + nummernbreite) + "px";
-      vorschau.append(quelle.cloneNode(true));
+      vorschau.style.width = (rand.width + nummernbreite) * gesten.vorschaubreite / 1.03 + "px";
+      const zeile = document.createElement("li");
+      const text = document.createElement("span");
+      text.className = "aufgabentext";
+      text.textContent = quelle.querySelector(".aufgabentext").textContent;
+      zeile.append(text);
+      vorschau.append(zeile);
       document.body.append(vorschau);
       return vorschau;
     }
@@ -1291,7 +1333,7 @@
     function zeigeZiel() {
       // Die Vorschau lässt Treffer auf die darunterliegende Karte oder Zeile durch.
       let element = document.elementFromPoint(zug.x, zug.y);
-      // Während des Randwechsels ist nur der bereits eingeschobene Teil der neuen Liste ein Ziel.
+      // Während des Registerwechsels ist nur der bereits eingeschobene Teil der neuen Liste ein Ziel.
       if (bild?.animationen.length && listenfenster.contains(element)) {
         const ausgehend = bild.seite.getBoundingClientRect();
         if (zug.x >= ausgehend.left && zug.x < ausgehend.right) element = null;
@@ -1341,38 +1383,34 @@
       }
     }
 
-    function pruefeRegisterrand() {
-      const {x, y} = zug;
-      const r = document.getElementById("registerinhalt").getBoundingClientRect();
-      const rand = Math.min(36, innerWidth * .08);
-      const nebenListe = y >= r.top && y < r.bottom;
-      const links = (nebenListe ? r.left : 0) + rand;
-      const rechts = (nebenListe ? r.right : innerWidth) - rand;
-      // Nach einem Wechsel genügt leichtes Zittern an der Zonengrenze nicht zum erneuten Auslösen.
-      if (zug.verbrauchterRand === -1 && x < r.left + rand + 16 || zug.verbrauchterRand === 1 && x > r.right - rand - 16) return;
-      zug.verbrauchterRand = 0;
-      let richtung = 0;
-      // Bei Pointer-Capture liegen clientX-Werte am Fensterrahmen auch knapp außerhalb des Viewports.
-      if (y >= 0 && y < innerHeight && x >= -12 && x <= innerWidth + 12 &&
-          !document.elementFromPoint(x, y)?.closest(".registerleiste"))
-        richtung = x <= links ? -1 : x >= rechts ? 1 : 0;
-      if (zug.rand === richtung) return;
-      clearTimeout(zug.randTimer);
-      zug.rand = richtung;
-      if (!richtung || !nachbar(richtung)) return;
-      zug.randTimer = setTimeout(() => {
-        zug.verbrauchterRand = richtung;
+    function pruefeSeitwaerts() {
+      const {x,y,startX} = zug;
+      const element = document.elementFromPoint(x,y);
+      const dx = x - startX;
+      if (element?.closest(".registerleiste")) zug.reiterWahl = true;
+      else if (Math.abs(dx) <= gesten.neutral) zug.reiterWahl = false;
+      const richtung = !zug.reiterWahl && Math.abs(dx) > gesten.neutral ? Math.sign(dx) : 0;
+      if (richtung === zug.richtung) return;
+      clearTimeout(zug.folgeTimer);
+      zug.richtung = richtung;
+      if (!richtung) return;
+      function weiter() {
+        if (!nachbar(richtung)) return;
         bildStarten(richtung);
         bildAbschliessen(true, true);
         zeigeZiel();
         bewegeVorschau();
-      }, 400);
+        zug.folgeTimer = setTimeout(weiter, gesten.folgepause);
+      }
+      weiter();
     }
 
     function beendeZug() {
+      halteversuchBeenden();
       if (!zug) return;
-      const { quelle, ziel, karte, vorschau, id, frame } = zug;
-      clearTimeout(zug.randTimer);
+      const { quelle, ziel, karte, vorschau, id, frame, beruehrt } = zug;
+      beruehrt.removeEventListener("touchmove", bewegungSichern);
+      clearTimeout(zug.folgeTimer);
       bildEntfernen();
       zug = null;
       cancelAnimationFrame(frame);
@@ -1384,30 +1422,54 @@
     }
 
     aufgaben.addEventListener("pointerdown", (ereignis) => {
-      const griff = ereignis.target.closest(".ziehgriff");
-      if (!griff || griff.disabled || zug || !ereignis.isPrimary || ereignis.button !== 0) return;
-      ereignis.preventDefault();
-      griff.focus({ preventScroll: true });
-      const quelle = griff.closest("li");
+      const quelle = ereignis.target.closest("#aufgaben > li");
+      if (!ereignis.isPrimary) { beendeZug(); return; }
+      if (!quelle || zug || bearbeiteteAufgabe || ereignis.button !== 0 || ereignis.target.closest("button,input,textarea,.inBearbeitung,.zeilentasten")) return;
+      halteversuchBeenden();
+      const {clientX:x,clientY:y,pointerId:id} = ereignis;
+      druck = {startX:x,startY:y,x,y,id,beruehrt:ereignis.target,timer:setTimeout(() => greifen(quelle),gesten.halten)};
+    });
+
+    function greifen(quelle) {
+      const {x,y,id,beruehrt} = druck;
+      halteversuchBeenden();
+      if (quelle.parentElement !== aufgaben || quelle.classList.contains("inBearbeitung")) return;
       const start = positionVon(quelle);
       const vorschau = ziehvorschauErstellen(quelle, start);
       const rand = quelle.getBoundingClientRect();
-      zug = { id: ereignis.pointerId, register: aktivesRegister, start, quelle, vorschau, ziel: null, frame: 0,
-        griffX: ereignis.clientX - rand.left + parseFloat(vorschau.style.paddingLeft), griffY: ereignis.clientY - rand.top,
-        x: ereignis.clientX, y: ereignis.clientY };
+      zug = { id, beruehrt, startX:x, register: aktivesRegister, start, quelle, vorschau, ziel: null, frame: 0,
+        griffX: x - (listenfenster.getBoundingClientRect().left + (listenfenster.clientWidth - vorschau.getBoundingClientRect().width) / 2), griffY: y - rand.top,
+        x,y };
+      // Touch-Ereignisse behalten ihr ursprüngliches Ziel, auch wenn die Zeile das Register verlässt.
+      beruehrt.addEventListener("touchmove", bewegungSichern, {passive:false});
       aufgaben.setPointerCapture(zug.id);
       quelle.classList.add("wird-gezogen");
       bewegeVorschau(true);
       zeigeZiel();
-    });
+    }
 
+    document.addEventListener("pointermove", e => {
+      if (druck?.id === e.pointerId) {
+        if (Math.hypot(e.clientX-druck.startX,e.clientY-druck.startY) >= gesten.toleranz) halteversuchBeenden();
+        else { druck.x = e.clientX; druck.y = e.clientY; }
+      }
+    }, true);
+    document.addEventListener("pointerup", e => { if (druck?.id === e.pointerId) halteversuchBeenden(); }, true);
+    function bewegungSichern(e) {
+      if (zug && e.cancelable) e.preventDefault();
+    }
+    // Schon beim Berührungsbeginn muss der Browser mit abbrechbaren Touch-Bewegungen rechnen.
+    aufgaben.addEventListener("touchmove", bewegungSichern, {passive:false});
+    aufgaben.addEventListener("contextmenu", e => {
+      if (druck || zug) e.preventDefault();
+    });
     aufgaben.addEventListener("pointermove", (ereignis) => {
       if (zug?.id !== ereignis.pointerId) return;
       zug.x = ereignis.clientX;
       zug.y = ereignis.clientY;
       zeigeZiel();
       bewegeVorschau();
-      pruefeRegisterrand();
+      pruefeSeitwaerts();
       if (!zug.frame) zug.frame = requestAnimationFrame(scrolleAmRand);
     });
 
@@ -1425,16 +1487,18 @@
 
     for (const typ of ["pointercancel", "lostpointercapture"]) {
       document.addEventListener(typ, (ereignis) => {
-        if (zug?.id === ereignis.pointerId) beendeZug();
+        if (druck?.id === ereignis.pointerId ||
+            (zug?.id === ereignis.pointerId && (typ === "pointercancel" || ereignis.target === aufgaben))) beendeZug();
       });
     }
     window.addEventListener("blur", beendeZug);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) beendeZug(); });
     document.addEventListener("keydown", (ereignis) => {
       if (ereignis.key === "Escape") beendeZug();
     });
 
     aufgaben.addEventListener("keydown", (ereignis) => {
-      const griff = ereignis.target.closest(".ziehgriff");
+      const griff = ereignis.target.closest(".aufgabentext");
       if (!griff || zug || !["ArrowUp", "ArrowDown"].includes(ereignis.key)) return;
       ereignis.preventDefault();
       const start = positionVon(griff.closest("li"));
@@ -1522,7 +1586,7 @@
       const taste = document.createElement("button");
       taste.type = "button";
       taste.className = klasse;
-      taste.textContent = symbol;
+      taste.append(symbol);
       taste.title = label;
       taste.setAttribute("aria-label", label);
       return taste;
@@ -1532,7 +1596,7 @@
       if (zug || eintrag.parentElement !== aufgaben || bearbeiteteAufgabe?.daten === daten) return;
       bearbeiteteAufgabe?.schliessen();
       const zeile = eintrag.querySelector(".aufgabe"), text = zeile.querySelector(".aufgabentext");
-      const griff = zeile.querySelector(".ziehgriff"), tasten = zeile.querySelector(".zeilentasten");
+      const tasten = zeile.querySelector(".zeilentasten");
       const anzeigen = [...tasten.children];
       const feld = document.createElement("textarea");
       feld.rows = 1;
@@ -1545,7 +1609,6 @@
       function schliessen() {
         bearbeiteteAufgabe = null;
         eintrag.classList.remove("inBearbeitung");
-        griff.disabled = false;
         feld.remove();
         text.hidden = false;
         tasten.replaceChildren(...anzeigen);
@@ -1581,7 +1644,6 @@
       abbruch.onclick = abbrechen;
       bearbeiteteAufgabe = { daten, schliessen };
       eintrag.classList.add("inBearbeitung");
-      griff.disabled = true;
       text.hidden = true;
       text.after(feld);
       tasten.replaceChildren(ok, abbruch);
@@ -1594,13 +1656,10 @@
       const eintrag = document.createElement("li");
       const zeile = document.createElement("div");
       zeile.className = "aufgabe";
-      const griff = document.createElement("button");
-      griff.type = "button";
-      griff.className = "ziehgriff";
-      griff.title = "Zum Verschieben ziehen oder die Pfeiltasten ↑ und ↓ verwenden";
-      griff.setAttribute("aria-label", "Aufgabe verschieben: " + text);
       const beschriftung = document.createElement("span");
       beschriftung.className = "aufgabentext";
+      beschriftung.tabIndex = 0;
+      beschriftung.title = "Zum Verschieben gedrückt halten oder die Pfeiltasten ↑ und ↓ verwenden";
       beschriftung.textContent = text;
       const oeffnen = () => textBearbeiten(daten, eintrag);
       eintrag.ondblclick = e => {
@@ -1611,9 +1670,9 @@
       };
       const tasten = document.createElement("div");
       tasten.className = "zeilentasten";
-      const stift = zeilentaste("✎", "Aufgabe bearbeiten: " + text, "bearbeiten");
+      const stift = zeilentaste(document.querySelector("#registerStift svg").cloneNode(true), "Aufgabe bearbeiten: " + text, "bearbeiten");
       stift.onclick = oeffnen;
-      const loeschen = zeilentaste("🗑", "Aufgabe löschen: " + text, "loeschen");
+      const loeschen = zeilentaste(document.querySelector("#registerLoeschen svg").cloneNode(true), "Aufgabe löschen: " + text, "loeschen");
       loeschen.addEventListener("click", () => {
         const hatteFokus = document.activeElement === loeschen;
         if (aufgabeLoeschen(eintrag) && hatteFokus) listenfenster.focus({ preventScroll: true });
@@ -1621,7 +1680,7 @@
       });
 
       tasten.append(stift, loeschen);
-      zeile.append(griff, beschriftung, tasten);
+      zeile.append(beschriftung, tasten);
       eintrag.append(zeile);
       return eintrag;
     }
@@ -1723,6 +1782,13 @@
     const mikrotasten = document.querySelectorAll(".mikrotasten button");
     let sitzung = null;
     const einstellungen = sprachelement("spracheinstellungen");
+    const dunkelmodus = sprachelement("dunkelmodus");
+    dunkelmodus.checked = document.documentElement.hasAttribute("data-dunkel");
+    dunkelmodus.onchange = () => {
+      document.documentElement.toggleAttribute("data-dunkel", dunkelmodus.checked);
+      try { localStorage.setItem("todo.dunkel", dunkelmodus.checked ? "ja" : "nein"); }
+      catch { sprachelement("speicherstatus").textContent = "Darstellung nur für diese Sitzung geändert."; }
+    };
     const onlineOption = sprachelement("onlineZulassen");
     const onlineSchluessel = "todo.sprache.onlineErlaubt";
     let onlineLokalGesperrt = false;
@@ -1920,7 +1986,7 @@
         else taste.removeAttribute("title");
       }
       sprachelement("onlinewahl").hidden = phase !== "wahl" || !sitzung.dienst.vorhanden;
-      sprachelement("sprachwahl").textContent = onlineErlaubt() ? "Aufnahme starten" : "Spracheinstellungen öffnen";
+      sprachelement("sprachwahl").textContent = onlineErlaubt() ? "Aufnahme starten" : "Einstellungen öffnen";
       sprachelement("sprachpaket").hidden = phase !== "wahl" || !sitzung.paketAnbieten;
       sprachelement("fortsetzen").hidden = phase !== "pause";
     }
@@ -2112,12 +2178,8 @@
             }
           }
           schliesseSprache(sitzung);
-          if (!text) sprachmeldung.textContent = "";
-          else if (taste.id === "diktat") {
-            sprachmeldung.textContent = "Aufgabe hinzugefügt.";
-          } else {
-            sprachmeldung.textContent = befehlAusfuehren(text) ? "Befehl ausgeführt." : "";
-          }
+          if (text && taste.id === "kommando") befehlAusfuehren(text);
+          sprachmeldung.textContent = "";
           return;
         }
         const s = { modus: taste.id, dienst: browserSprachdienst(taste.id), lauf: null };
