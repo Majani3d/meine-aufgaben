@@ -427,7 +427,14 @@
     .registerkarte [role=tab] { width:100%; user-select:none; }
     .registerkarte:has(.registerkorb:not([hidden])) [role=tab] { padding-right:1.75rem; text-align:right; }
     .registerkarte .registerkorb { position:absolute; right:1px; inset-block:2px; min-height:0; width:1.65rem; background:transparent; color:inherit; border:0; padding:0; }
-    .registerkarte #registername { position:absolute; inset:0; width:100%; z-index:2; }
+    .registerkarte #registername { position:absolute; inset:0; width:100%; z-index:2; padding-inline:.25rem 2rem; }
+    .registerkarte #namensmikro { position:absolute; inset:0 0 0 auto; z-index:3; width:2rem;
+      min-height:0; padding:0; background:var(--symbolgrund); color:var(--symbolfarbe); border:0; }
+    #namensmikro svg { width:1.25rem; height:1.25rem; vertical-align:middle; fill:none; stroke:currentColor; stroke-width:2; }
+    #namensmikro[data-bestaetigen] svg { display:none; }
+    #namensmikro[data-bestaetigen]::before { content:"✓"; }
+    .registerkarte #namensmikro[aria-pressed=true] { background:#943e38; color:white; }
+    #registername { background:var(--karte); color:var(--tinte); }
     .registerkarte.gegriffen [role=tab] { opacity:.75; box-shadow:inset 0 0 0 2px #5384ae; cursor:grabbing; }
     .reiterVorschau { position:fixed; z-index:20; pointer-events:none; padding:.25rem .55rem;
       max-width:80vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border-radius:.4rem;
@@ -484,6 +491,9 @@
       <button type="button" id="registerPlus" title="Register hinzufügen" aria-label="Register hinzufügen">+</button>
     </div>
     <input hidden id="registername" aria-label="Registername" autocomplete="off">
+    <button hidden type="button" id="namensmikro" aria-label="Registername diktieren" aria-pressed="false">
+      <svg viewBox="0 0 22 24" aria-hidden="true"><use href="#mikrozeichen"/></svg>
+    </button>
     <template id="stiftsymbol"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#symbol-stift"/></svg></template>
     <template id="korbsymbol"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#symbol-korb"/></svg></template>
 
@@ -845,6 +855,8 @@
     let aktivesRegister = "privat";
     const leiste = document.querySelector(".registerfenster");
     const nameFeld = document.getElementById("registername");
+    const namensmikro = document.getElementById("namensmikro");
+    let namensentwurf = false;
     const aktuellerName = () => bestand.register.find(r => r.id === aktivesRegister).name;
     const plus = document.getElementById("registerPlus");
     const karten = () => leiste.querySelectorAll("[role=tab]");
@@ -896,8 +908,12 @@
       plus.disabled = bestand.register.length >= 10;
     }
     function editorSchliessen() {
+      if (namensentwurf) beendeNamensdiktat();
+      namensentwurf = false;
       nameFeld.hidden = true;
       nameFeld.remove();
+      namensmikro.hidden = true;
+      namensmikro.remove();
     }
     function waehleRegister(id, beimZiehen = false, inAnimation = false) {
       if (!inAnimation) bildEntfernen();
@@ -951,7 +967,10 @@
     }
     function bearbeiten() {
       if (!nameFeld.hidden) return;
-      document.getElementById("tab-" + aktivesRegister).parentElement.append(nameFeld);
+      document.getElementById("tab-" + aktivesRegister).parentElement.append(nameFeld, namensmikro);
+      namensmikro.hidden = false;
+      delete namensmikro.dataset.bestaetigen;
+      namensmikro.disabled = !!sitzung;
       nameFeld.hidden = false;
       nameFeld.value = aktuellerName();
       nameFeld.setCustomValidity("");
@@ -960,6 +979,7 @@
     }
     function uebernehmeName() {
       if (nameFeld.hidden) return;
+      nameFeld.setCustomValidity("");
       const i = bestand.register.findIndex(r => r.id === aktivesRegister);
       const name = nameFeld.value.trim() || platzhalter(i + 1, aktivesRegister);
       if (nameVergeben(name, aktivesRegister)) {
@@ -971,12 +991,21 @@
       else verwalten(bestand.register.map(r => r.id === aktivesRegister ? { ...r, name } : r), bestand.listen, aktivesRegister);
     }
 
-    nameFeld.oninput = () => nameFeld.setCustomValidity("");
+    nameFeld.oninput = () => {
+      if (sitzung?.modus === "register") beendeNamensdiktat();
+      nameFeld.setCustomValidity("");
+    };
     nameFeld.onkeydown = e => {
       if (e.key === "Escape") editorSchliessen();
-      if (e.key === "Enter") uebernehmeName();
+      if (e.key === "Enter" && sitzung?.modus !== "register") uebernehmeName();
     };
-    nameFeld.onblur = uebernehmeName;
+    nameFeld.onblur = e => {
+      if (e.relatedTarget === namensmikro) return;
+      if (namensentwurf) editorSchliessen();
+      else uebernehmeName();
+    };
+    namensmikro.onpointerdown = e => e.preventDefault();
+    namensmikro.onkeydown = e => { if (e.key === "Escape") editorSchliessen(); };
     let letzterKlick = null;
     function doppeltippen(e, element, aktion = bearbeiten) {
       if (e.detail && letzterKlick?.element === element && e.timeStamp - letzterKlick.zeit < 430) aktion();
@@ -2141,6 +2170,12 @@
     });
 
     function sprachansicht() {
+      const namensaufnahme = sitzung?.modus === "register";
+      namensmikro.disabled = !!sitzung && !namensaufnahme;
+      if (namensaufnahme) {
+        for (const taste of mikrotasten) taste.disabled = true;
+        return;
+      }
       const phase = sitzung?.phase;
       const entwurfAktiv = phase === "aufnahme" || phase === "pause";
       sprachelement("entwurfLeeren").hidden = !entwurfAktiv;
@@ -2174,6 +2209,7 @@
     }
 
     function pausiere(s, meldung) {
+      if (s.modus === "register") return beendeNamensdiktat(meldung);
       s.phase = "pause";
       trenneLauf(s);
       verfahren.textContent = s.lokal ? "Pausiert · lokal" : "Pausiert · Browserdienst";
@@ -2192,6 +2228,36 @@
       "language-not-supported": "Deutsch ist für dieses Verfahren nicht verfügbar.",
     };
 
+    function beendeNamensdiktat(fehlertext = "") {
+      if (sitzung?.modus === "register") {
+        trenneLauf(sitzung);
+        sitzung = null;
+        sprachansicht();
+      }
+      namensmikro.setAttribute("aria-pressed", "false");
+      namensmikro.setAttribute("aria-label", "Registername diktieren");
+      if (fehlertext) {
+        nameFeld.setCustomValidity(fehlertext);
+        nameFeld.reportValidity();
+      }
+    }
+
+    namensmikro.onclick = () => {
+      if (sitzung?.modus === "register") return beendeNamensdiktat();
+      if (sitzung || nameFeld.hidden) return;
+      if (namensmikro.hasAttribute("data-bestaetigen")) {
+        uebernehmeName();
+        return;
+      }
+      namensentwurf = true;
+      nameFeld.setCustomValidity("");
+      nameFeld.focus();
+      namensmikro.setAttribute("aria-pressed", "true");
+      namensmikro.setAttribute("aria-label", "Namensdiktat abbrechen");
+      sitzung = { modus:"register", dienst:browserSprachdienst("diktat"), lauf:null };
+      pruefeLokal(sitzung);
+    };
+
     function starteLauf(s, fortlaufend = false) {
       if (!s.lokal && !onlineErlaubt()) {
         s.onlineAlternative = true;
@@ -2204,7 +2270,11 @@
         s.lauf = lauf;
         s.onlineAlternative = false;
         const aktuell = () => sitzung === s && s.lauf === lauf;
-        if (!fortlaufend) {
+        const namensaufnahme = s.modus === "register";
+        if (namensaufnahme) {
+          erkennung.continuous = false;
+          s.phase = "startet";
+        } else if (!fortlaufend) {
           s.phase = "startet";
           sprachmeldung.textContent = "Mikrofon wird gestartet …";
           verfahren.textContent = s.lokal ? "Lokal · Deutsch" : "Browserdienst · Online erlaubt";
@@ -2213,6 +2283,7 @@
           if (!aktuell()) return;
           clearTimeout(lauf.startfrist);
           s.phase = "aufnahme";
+          if (namensaufnahme) return;
           verfahren.textContent = s.lokal ? "Verfahren: lokal auf diesem Gerät" + (s.dienst.kurzprofil ? " · Kurztextprofil" : "")
             : "Browserdienst · Online erlaubt";
           verfahrensdetails.textContent = s.lokal
@@ -2225,6 +2296,17 @@
         erkennung.onresult = ereignis => {
           if (!aktuell()) return;
           const teile = Array.from(ereignis.results);
+          if (namensaufnahme) {
+            if (!teile.length || teile.some(teil => !teil.isFinal)) return;
+            const name = teile.map(teil => teil[0].transcript.trim()).join(" ").trim();
+            if (!name) return beendeNamensdiktat(sprachfehler["no-speech"]);
+            nameFeld.value = name;
+            beendeNamensdiktat();
+            namensmikro.dataset.bestaetigen = "";
+            namensmikro.setAttribute("aria-label", "Registername bestätigen");
+            nameFeld.select();
+            return;
+          }
           lauf.anzahl = teile.length;
           const neu = teile.slice(lauf.abIndex).map(teil => teil[0].transcript.trim()).filter(Boolean).join(" ");
           const text = neu ? [lauf.basis.trimEnd(), neu].filter(Boolean).join(" ") : lauf.basis;
@@ -2240,7 +2322,7 @@
           if (!aktuell()) return;
           clearTimeout(lauf.startfrist);
           s.lauf = null;
-          pausiere(s, "Der Browser hat die Aufnahme beendet.");
+          pausiere(s, namensaufnahme ? sprachfehler["no-speech"] : "Der Browser hat die Aufnahme beendet.");
         };
         erkennung.onerror = ereignis => {
           if (!aktuell()) return;
@@ -2263,6 +2345,7 @@
     }
 
     function bieteVerfahrenAn(s, hinweis, paket, details = hinweis) {
+      if (s.modus === "register") return beendeNamensdiktat(hinweis);
       s.phase = "wahl";
       s.paketAnbieten = paket && s.dienst.installierbar;
       verfahren.textContent = "Aufnahme aus";
@@ -2324,6 +2407,7 @@
     }
 
     function schliesseSprache(s) {
+      sprachmeldung.textContent = "";
       diktatAnker = null;
       sitzung = null;
       zeigeZuletzt(false);
@@ -2350,7 +2434,6 @@
                 return;
               }
               schliesseSprache(sitzung);
-              sprachmeldung.textContent = "";
               return;
             }
             const ende = bestand.listen[aktivesRegister].length + 1;
@@ -2366,7 +2449,6 @@
           }
           schliesseSprache(sitzung);
           if (text && taste.id === "kommando") befehlAusfuehren(text);
-          sprachmeldung.textContent = "";
           return;
         }
         const s = { modus: taste.id, dienst: browserSprachdienst(taste.id), lauf: null };
@@ -2418,7 +2500,6 @@
     sprachelement("aufnahmeAbbrechen").addEventListener("click", () => {
       if (!sitzung) return;
       schliesseSprache(sitzung);
-      sprachmeldung.textContent = "Aufnahme abgebrochen. Entwurf verworfen.";
     });
 
     sprachelement("vorbereitungBeenden").addEventListener("click", () => sprachelement("aufnahmeAbbrechen").click());
