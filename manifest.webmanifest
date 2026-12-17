@@ -9,7 +9,15 @@
   "background_color": "#f7f1eb",
   "theme_color": "#f7f1eb",
   "icons": [
-    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" }
+    {
+      "src": "./icon-192.png?v=7ca73b3bc5fb",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon-512.png?v=d1b52c5362fd",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
   ]
 }

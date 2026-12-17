@@ -1,9 +1,9 @@
-const VERSION = "378e14c13bbca109621a617d6e618a62bd9203d773fdb83e2c100ba479b57c3f";
+const VERSION = "a59ab206ca0b021bd4bd21891c7c6e933a3706329d2762061480b252ad40332d";
 const DATEIEN = {
-  "index.html": "sha256-/8/teDGeEQYGXZA1EVDG4A4GUXbyS2m7/JrwjbqFWU4=",
-  "manifest.webmanifest": "sha256-sdLUov/tuY71jVLNWY39iisWZ1vGZHeEX7VbADQfZEU=",
-  "icon-192.png": "sha256-E2CaIHVUMdg1SvpCHf1iUcOudh90ulFUFDGHANxt5E8=",
-  "icon-512.png": "sha256-tmqG3SdCPKLNXnCqmRgrGA0Tk60TlSLrOm7/LJJjPZk="
+  "icon-192.png?v=7ca73b3bc5fb": "sha256-fKc7O8X7E3f4R36xphKTqQCv6D1JkIbIdet6C4YT7eI=",
+  "icon-512.png?v=d1b52c5362fd": "sha256-0bUsU2L9aEYYdoeOGTHfZb/P3+Z8PyEVWc9WFqTPfuA=",
+  "index.html": "sha256-9w32GFnqPvZvMBigTTrWgVSCnsnFIaz+c3yTV60W7pY=",
+  "manifest.webmanifest": "sha256-Wfs6aeChpOKqIWUxUGxhRtqe2ivhzWlrBupfHw/id+Q="
 };
 
 // pwa-erstellen.mjs ergänzt VERSION und DATEIEN beim Erstellen des Pakets.
@@ -31,11 +31,10 @@ self.addEventListener('fetch', event => {
   const anfrage = event.request;
   if (anfrage.method !== 'GET') return;
   const url = new URL(anfrage.url);
-  url.search = '';
   if (!url.href.startsWith(basis)) return;
-  const pfad = url.href.slice(basis.length);
+  const pfad = url.pathname.slice(new URL(basis).pathname.length);
   const start = anfrage.mode === 'navigate' && (pfad === '' || pfad === 'index.html');
-  if (!start && !Object.hasOwn(DATEIEN, pfad)) return;
+  if (!start && !Object.hasOwn(DATEIEN, pfad + url.search)) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
     return await cache.match(start ? startseite : url.href) ?? fetch(anfrage);
