@@ -86,6 +86,14 @@
     #spracheinstellungen p { font-size: 0.9rem; margin: 0.3rem 0 0.55rem; }
     #spracheinstellungen button { background: white; border: 1px solid #87979f; }
     #spracheinstellungen label { margin-top: 1.2rem; }
+    #importDialog { width:min(28rem,92vw); border:1px solid var(--linie); border-radius:1rem;
+      background:var(--papier); color:var(--tinte); }
+    #importDialog::backdrop { background:#0007; }
+    #importDialog h2 { margin:0; font-size:1.15rem; }
+    #importDialog button { background:var(--karte); color:var(--tinte); border:1px solid var(--linie); }
+    #importDialog #ersetzen { background:var(--symbolgrund); color:var(--symbolfarbe); }
+    .sicherungstasten { display:flex; flex-wrap:wrap; gap:.5rem; }
+    .sicherungstasten button { min-height:44px; overflow-wrap:anywhere; }
     #onlineZulassen { accent-color: #21695d; }
     .sprachprofil { padding: 0.6rem 0; }
 
@@ -551,6 +559,13 @@
             </div>
             <button type="button" id="profilePruefen">Status aktualisieren</button>
           </section>
+          <h2>Datensicherung</h2>
+          <div class="sicherungstasten">
+            <button type="button" id="exportieren">Datensicherung exportieren</button>
+            <button type="button" id="importieren">Datensicherung wiederherstellen</button>
+          </div>
+          <input type="file" id="sicherungsdatei" accept=".json,application/json" hidden>
+          <p role="status" id="sicherungsstatus"></p>
         </details>
         </div>
 
@@ -597,6 +612,17 @@
       </div>
     </footer>
   </main>
+  <dialog id="importDialog" aria-labelledby="importTitel" aria-describedby="importVorschau importWarnung">
+    <h2 id="importTitel">Datensicherung wiederherstellen?</h2>
+    <p id="importVorschau"></p>
+    <p id="importWarnung">Alle vorhandenen Register, Aufgaben und Einstellungen werden ersetzt. Der bisherige Änderungsverlauf wird gelöscht.</p>
+    <div class="sicherungstasten">
+      <button type="button" id="vorherSichern">Aktuellen Bestand separat sichern</button>
+      <button type="button" id="importAbbruch" autofocus>Abbrechen</button>
+      <button type="button" id="ersetzen">Bestand ersetzen</button>
+    </div>
+    <p role="alert" id="importFehler"></p>
+  </dialog>
 
   <script>
     // Start und Ziel sind Positionen ab 1. Die übergebene Liste bleibt erhalten.
@@ -781,6 +807,12 @@
       }
       return {
         bereit: () => bereit,
+        pruefen,
+        pruefeStand() {
+          if (!gelesen) throw new Error("Der gespeicherte Bestand konnte nicht geladen werden.");
+          if (localStorage.getItem(schluessel) !== letzterRohwert)
+            throw new Error("Der Bestand wurde anderweitig geändert. Bitte lade die App neu.");
+        },
         laden() {
           letzterRohwert = localStorage.getItem(schluessel);
           let daten = letzterRohwert === null ? neuerBestand() : JSON.parse(letzterRohwert);
@@ -800,12 +832,10 @@
           gelesen = true;
           return { daten, migration };
         },
-        speichern(daten) {
-          if (!gelesen) throw new Error("Der gespeicherte Bestand konnte nicht geladen werden.");
+        speichern(daten, einstellungen = []) {
+          this.pruefeStand();
           if (!navigator.locks) throw new Error("Dieser Browser unterstützt keinen sicheren Schreibzugriff.");
           if (!freigeben) throw new Error("Schreibzugriff nicht verfügbar. Schließe andere App-Fenster und lade die App neu.");
-          if (localStorage.getItem(schluessel) !== letzterRohwert)
-            throw new Error("Der Bestand wurde anderweitig geändert. Bitte lade die App neu.");
           pruefen(daten);
           const neu = JSON.stringify(daten);
           if (migrationAusstehend) {
@@ -814,7 +844,24 @@
             if (localStorage.getItem(sicherung) !== letzterRohwert)
               throw new Error("Die Migrationssicherung stimmt nicht mit dem Altbestand überein. Die Migration wurde angehalten.");
           }
-          localStorage.setItem(schluessel, neu);
+          // Der atomare Austausch der Aufgaben ist der letzte Schreibschritt.
+          const geaendert = [];
+          try {
+            for (const [key, wert] of einstellungen) {
+              const alt = localStorage.getItem(key);
+              if (alt === wert) continue;
+              if (wert === null) localStorage.removeItem(key);
+              else localStorage.setItem(key, wert);
+              geaendert.push([key, alt]);
+            }
+            localStorage.setItem(schluessel, neu);
+          } catch (fehler) {
+            for (const [key, alt] of geaendert.reverse()) {
+              if (alt === null) localStorage.removeItem(key);
+              else localStorage.setItem(key, alt);
+            }
+            throw fehler;
+          }
           letzterRohwert = neu;
           migrationAusstehend = false;
         }
@@ -1318,11 +1365,11 @@
       while (aufgaben.childElementCount > liste.length) aufgaben.lastElementChild.remove();
     }
 
-    function gespeichertAusfuehren(daten, auswahl = aktivesRegister) {
+    function gespeichertAusfuehren(daten, auswahl = aktivesRegister, einstellungen) {
       bildEntfernen();
       beendeZug();
       try {
-        speicher.speichern(daten);
+        speicher.speichern(daten, einstellungen);
       } catch (fehler) {
         datenfehler.textContent = "Änderung nicht gespeichert. " + fehler.message;
         datenfehler.hidden = false;
@@ -2545,6 +2592,116 @@
     }
     document.addEventListener("visibilitychange", () => { if (document.hidden) unterbrecheAufnahme(); });
     window.addEventListener("pagehide", unterbrecheAufnahme);
+  </script>
+  <script>
+    const sicherungsdatei = document.getElementById("sicherungsdatei");
+    const sicherungsstatus = document.getElementById("sicherungsstatus");
+    const importDialog = document.getElementById("importDialog");
+    const importFehler = document.getElementById("importFehler");
+    const ersetzen = document.getElementById("ersetzen");
+    const importieren = document.getElementById("importieren");
+    let vorschau = null;
+
+    function sicherungExportieren() {
+      const status = importDialog.open ? importFehler : sicherungsstatus;
+      status.textContent = "";
+      try {
+        speicher.pruefeStand();
+        speicher.pruefen(bestand);
+        const sicherung = {
+          format: "Meine Aufgaben", version: 1, bestand,
+          einstellungen: { dunkel: localStorage.getItem("todo.dunkel") === "ja", online: onlineErlaubt() }
+        };
+        const jetzt = new Date();
+        const zeit = new Date(jetzt.getTime() - jetzt.getTimezoneOffset() * 60000)
+          .toISOString().slice(0, 23).replace("T", "_").replace(/[:.]/g, "-");
+        const datei = new Blob([JSON.stringify(sicherung, null, 2)], { type:"application/json" });
+        const link = document.createElement("a");
+        link.download = "Meine-Aufgaben_" + zeit + ".json";
+        link.href = URL.createObjectURL(datei);
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+        link.click();
+      } catch (fehler) {
+        status.textContent = "Export fehlgeschlagen. " + fehler.message;
+      }
+    }
+
+    function pruefeSicherung(datei) {
+      const optionen = datei?.einstellungen;
+      if (datei?.format !== "Meine Aufgaben" || datei.version !== 1 ||
+          typeof optionen?.dunkel !== "boolean" || typeof optionen.online !== "boolean" ||
+          Object.keys(optionen).length !== 2 || Object.keys(datei).length !== 4)
+        throw new Error("Unbekanntes Sicherungsformat.");
+      speicher.pruefen(datei.bestand);
+      const { register, listen } = datei.bestand;
+      if (Object.keys(datei.bestand).length !== 3 || register.some(r => Object.keys(r).length !== 2) ||
+          register.some(r => listen[r.id].some(a => Object.keys(a).length !== 3)))
+        throw new Error("Unbekannte Felder im Aufgabenbestand.");
+    }
+
+    document.getElementById("exportieren").onclick = sicherungExportieren;
+    document.getElementById("vorherSichern").onclick = sicherungExportieren;
+    importieren.onclick = () => {
+      sicherungsstatus.textContent = "";
+      sicherungsdatei.value = "";
+      sicherungsdatei.click();
+    };
+    sicherungsdatei.onchange = async () => {
+      const datei = sicherungsdatei.files[0];
+      if (!datei || importieren.disabled || importDialog.open) return;
+      importieren.disabled = true;
+      try {
+        const text = new TextDecoder("utf-8", {fatal:true}).decode(await datei.arrayBuffer());
+        const daten = JSON.parse(text);
+        pruefeSicherung(daten);
+        if (sitzung) {
+          sicherungsstatus.textContent = "Bitte beende zuerst die Sprachaufnahme.";
+          return;
+        }
+        const { register, listen } = daten.bestand;
+        const anzahl = register.reduce((summe, r) => summe + listen[r.id].length, 0);
+        const { dunkel, online } = daten.einstellungen;
+        document.getElementById("importVorschau").textContent =
+          register.length + " Register, " + anzahl + (anzahl === 1 ? " Aufgabe. " : " Aufgaben. ") +
+          "Dark Mode " + (dunkel ? "an" : "aus") + ". Online-Spracherkennung " + (online ? "erlaubt." : "aus.");
+        ersetzen.textContent = online ? "Bestand ersetzen und Online-Spracherkennung erlauben" : "Bestand ersetzen";
+        importFehler.textContent = "";
+        vorschau = daten;
+        importDialog.showModal();
+      } catch {
+        sicherungsstatus.textContent = "Die Datei ist beschädigt oder keine unterstützte Datensicherung.";
+      } finally {
+        importieren.disabled = false;
+        sicherungsdatei.value = "";
+      }
+    };
+    document.getElementById("importAbbruch").onclick = () => importDialog.close();
+    importDialog.onclose = () => { vorschau = null; };
+    ersetzen.onclick = () => {
+      if (!importDialog.open || !vorschau || sitzung) return;
+      const { bestand: neu, einstellungen: optionen } = vorschau;
+      const [erstes, zweites] = neu.register;
+      const ziel = !neu.listen[erstes.id].length && zweites ? zweites : erstes;
+      if (!gespeichertAusfuehren(neu, ziel.id, [
+        ["todo.dunkel", optionen.dunkel ? "ja" : "nein"],
+        [onlineSchluessel, optionen.online ? "ja" : null]
+      ])) {
+        importFehler.textContent = datenfehler.textContent;
+        return;
+      }
+      verlauf.length = stand = letzteFolgenummer = 0;
+      for (const liste of Object.values(neu.listen)) {
+        for (const a of liste) letzteFolgenummer = Math.max(letzteFolgenummer, a.folge);
+      }
+      aktualisiereListenstatus();
+      dunkelmodus.checked = optionen.dunkel;
+      document.documentElement.toggleAttribute("data-dunkel", optionen.dunkel);
+      onlineLokalGesperrt = false;
+      onlineEinstellungAnzeigen();
+      sprachelement("speicherstatus").textContent = "";
+      importDialog.close();
+      sicherungsstatus.textContent = "Datensicherung wiederhergestellt.";
+    };
   </script>
 </body>
 </html>
