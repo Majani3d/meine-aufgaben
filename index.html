@@ -2728,6 +2728,14 @@
 // lokaler Vergleichsstand darf niemals einen Upload auslösen.
 const gleich = (a,b) => JSON.stringify(a) === JSON.stringify(b);
 
+// Nach einem Verbindungsabbruch kann der letzte Upload bereits in Drive stehen.
+// Nur der exakt passende Stand der nächsten Revision bestätigt diesen Upload.
+async function pruefsumme(bestand) {
+  const bytes = new TextEncoder().encode(JSON.stringify(bestand));
+  const digest = await crypto.subtle.digest('SHA-256',bytes);
+  return btoa(String.fromCharCode(...new Uint8Array(digest)));
+}
+
 function waehlen(basis, lokal, fern) {
   if (gleich(lokal, fern) || gleich(lokal, basis)) return fern;
   if (gleich(fern, basis)) return lokal;
@@ -2808,8 +2816,12 @@ async function abgleichen({basis, lokal, rolle, senden, pruefen}) {
       if (rolle === 'uebernehmen' || (rolle === 'start' && gleich(lokal,stand.bestand))) return stand;
       throw new Error('Erstübernahme muss bestätigt werden.');
     }
-    if (gleich(lokal,basis.bestand) || gleich(lokal,stand.bestand)) return stand;
-    neu = gleich(stand.bestand,basis.bestand) ? lokal : vereinen(basis.bestand,lokal,stand.bestand);
+    if (gleich(lokal,stand.bestand)) return stand;
+    const nachtraeglichBestaetigt = basis.ausstehend && stand.revision === basis.revision+1 &&
+      basis.ausstehend === await pruefsumme(stand.bestand);
+    if (!nachtraeglichBestaetigt && gleich(lokal,basis.bestand)) return stand;
+    neu = nachtraeglichBestaetigt || gleich(stand.bestand,basis.bestand)
+      ? lokal : vereinen(basis.bestand,lokal,stand.bestand);
     pruefen(neu);
     if (gleich(neu,stand.bestand)) return stand;
   }
@@ -2828,10 +2840,13 @@ function driveVerbindung(url, verpacken, abrufen = fetch) {
     throw new Error('Ungültige Verbindung.');
   }
   return async anfrage => {
+    const body = JSON.stringify(await verpacken(anfrage));
     const antwort = await abrufen(url, {
       method:'POST', credentials:'omit', referrerPolicy:'no-referrer', cache:'no-store',
       signal:AbortSignal.timeout(25000),
-      body:JSON.stringify(await verpacken(anfrage))
+      // Kleine laufende Übertragungen dürfen beim Verlassen der Seite weiterlaufen.
+      // Größere Bestände bleiben normale Anfragen ohne das 64-KiB-Limit.
+      keepalive:new TextEncoder().encode(body).length <= 60*1024, body
     });
     if (!antwort.ok) throw new Error('Drive-Verbindung fehlgeschlagen.');
     return antwort.json();
@@ -2854,21 +2869,41 @@ function geraet(senden, key, verbunden = () => true) {
     try {
       await speicher.bereit();
       speicher.schreibbar();
-      const roh = localStorage.getItem(key);
+      let roh = localStorage.getItem(key);
       const basis = JSON.parse(roh);
       if (!basis && !rolle) return 'getrennt';
       if (basis && (!localStorage.getItem('todo.aufgaben') || basis.version !== 1 ||
           !Number.isSafeInteger(basis.revision) || basis.revision < 1))
         throw new Error('Lokaler Vergleichsstand ungültig.');
       const lokal = bestand;
-      const aktuell = () => bestand === lokal && frei() && localStorage.getItem(key) === roh;
-      const sicherSenden = anfrage => {
+      let gelesen;
+      const gleicheBasis = () => verbunden() && localStorage.getItem(key) === roh;
+      const aktuell = () => bestand === lokal && frei() && gleicheBasis();
+      const sicherSenden = async anfrage => {
+        // Keine fremden oder zusammengeführten Daten als eigenen Zwischenstand markieren.
+        const merkpunkt = basis && anfrage.aktion === 'schreiben' && anfrage.bestand === lokal
+          ? await pruefsumme(lokal) : null;
         if (!aktuell()) throw new Error('Bestand geändert. Bitte erneut abgleichen.');
         speicher.schreibbar();
-        return senden(anfrage);
+        if (merkpunkt) {
+          roh = JSON.stringify({version:1,revision:gelesen.revision,bestand:gelesen.bestand,ausstehend:merkpunkt});
+          localStorage.setItem(key,roh);
+        }
+        const antwort = await senden(anfrage);
+        if (anfrage.aktion === 'lesen') gelesen = antwort.stand;
+        return antwort;
       };
       const ergebnis = await abgleichen({basis, lokal, rolle, senden:sicherSenden, pruefen:speicher.pruefen});
-      if (!aktuell()) return 'erneut';
+      if (!aktuell()) {
+        // Ist genau unser gesendeter Stand bestätigt, bleibt er die gemeinsame
+        // Basis für weitere lokale Eingaben. Niemals eine neuere Eingabe ersetzen.
+        if (basis && gleicheBasis() && ergebnis.revision > basis.revision &&
+            JSON.stringify(ergebnis.bestand) === JSON.stringify(lokal)) {
+          speicher.schreibbar();
+          localStorage.setItem(key,JSON.stringify(ergebnis));
+        }
+        return 'erneut';
+      }
       speicher.schreibbar();
       const neu = ergebnis.bestand;
       const wert = JSON.stringify(ergebnis);
@@ -2891,28 +2926,86 @@ function geraet(senden, key, verbunden = () => true) {
       aktiv = false;
     }
   }
-  function automatisch(melden, intervall = 60000, sofort = true) {
-    let nachAenderung;
-    const starten = async () => {
-      if (document.hidden || !navigator.onLine || aktiv) return;
-      try { melden(await abgleich()); }
-      catch (fehler) { melden(fehler.message); }
-    };
-    const timer = setInterval(starten, intervall);
-    const vormerken = () => {
-      clearTimeout(nachAenderung);
-      nachAenderung = setTimeout(starten, 2500);
-    };
-    window.addEventListener('aufgaben-gespeichert', vormerken);
-    window.addEventListener('online', starten);
-    document.addEventListener('visibilitychange', starten);
+  function automatisch(melden, intervall = 5000, sofort = true) {
+    let timer, laufend, beendet = false, nachholen = false, lokalOffen = false;
+    let fehlerpause = 2000, zuletztAktiv = Date.now();
+    function planen(ms) {
+      clearTimeout(timer);
+      if (!beendet && !document.hidden && navigator.onLine) timer = setTimeout(starten,ms);
+    }
+    function starten() {
+      clearTimeout(timer);
+      if (beendet || !verbunden() || (document.hidden && !lokalOffen)) return;
+      if (!navigator.onLine) {
+        melden('Offline. Der Abgleich wird bei Verbindung nachgeholt.');
+        return;
+      }
+      if (laufend) {
+        nachholen = true;
+        return laufend;
+      }
+      nachholen = false;
+      laufend = ausfuehren();
+      return laufend;
+    }
+    async function ausfuehren() {
+      let pause;
+      try {
+        const status = await abgleich();
+        if (beendet || status === 'getrennt') return;
+        fehlerpause = 2000;
+        if (status === 'belegt' || status === 'erneut') {
+          pause = 1000;
+        } else {
+          if (!nachholen) lokalOffen = false;
+          if (status === 'übernommen') zuletztAktiv = Date.now();
+          // Nach dem Gerätewechsel engmaschig prüfen, im Leerlauf Kontingent sparen.
+          const ruhe = Date.now() - zuletztAktiv;
+          pause = ruhe < 60000 ? intervall : ruhe < 180000 ? 15000 : 45000;
+        }
+        if (!nachholen) melden(status);
+      } catch (fehler) {
+        if (!beendet && !nachholen) melden(fehler.message);
+        pause = fehlerpause;
+        fehlerpause = Math.min(60000,fehlerpause*2);
+      } finally {
+        laufend = null;
+        if (nachholen && !beendet) queueMicrotask(starten);
+        else if (pause) planen(pause);
+      }
+    }
+    function geaendert() {
+      lokalOffen = true;
+      zuletztAktiv = Date.now();
+      melden('Lokal gespeichert. Abgleich ausstehend.');
+      // Erst nach Ende der synchronen Eingabeverarbeitung (Formular, Editor).
+      if (laufend) nachholen = true;
+      else queueMicrotask(starten);
+    }
+    function zurueck() {
+      if (document.hidden) {
+        clearTimeout(timer);
+        if (lokalOffen && !laufend) starten();
+        return;
+      }
+      zuletztAktiv = Date.now();
+      if (!laufend) starten();
+    }
+    const ereignisse = [
+      [window,'aufgaben-gespeichert',geaendert], [window,'online',zurueck],
+      [window,'focus',zurueck], [window,'pageshow',zurueck],
+      [document,'visibilitychange',zurueck]
+    ];
+    for (const [ziel,name,aktion] of ereignisse) ziel.addEventListener(name,aktion);
     if (sofort) starten();
-    return () => {
-      clearInterval(timer);
-      clearTimeout(nachAenderung);
-      window.removeEventListener('aufgaben-gespeichert', vormerken);
-      window.removeEventListener('online', starten);
-      document.removeEventListener('visibilitychange', starten);
+    else planen(intervall);
+    return {
+      jetzt: starten,
+      stoppen() {
+        beendet = true;
+        clearTimeout(timer);
+        for (const [ziel,name,aktion] of ereignisse) ziel.removeEventListener(name,aktion);
+      }
     };
   }
   return {abgleich, automatisch};
@@ -2930,7 +3023,7 @@ const prueftaste = document.getElementById('drivePruefen');
 const starttaste = document.getElementById('driveStart');
 const trennen = document.getElementById('driveTrennen');
 const status = document.getElementById('driveStatus');
-let stopp, vorschau, manuell = false, lauf = 0;
+let automatik, vorschau, manuell = false, lauf = 0;
 
 // Nur eine zufällige Zuordnung in localStorage. Der Schlüssel ist ein
 // nicht exportierbarer CryptoKey, der ausschließlich signieren kann.
@@ -3009,8 +3102,8 @@ function melden(text) {
 
 function pausieren() {
   lauf++;
-  stopp?.();
-  stopp = null;
+  automatik?.stoppen();
+  automatik = null;
   vorschau = null;
 }
 
@@ -3018,10 +3111,10 @@ function automatisch(code, senden, sofort) {
   const nummer = lauf;
   const aktuell = () => nummer === lauf && localStorage.getItem(codeKey) === code;
   const app = geraet(senden,basisKey,aktuell);
-  stopp = app.automatisch(text => {
+  automatik = app.automatisch(text => {
     if (aktuell()) melden(text);
-  },60000,sofort);
-  return app;
+  },undefined,sofort);
+  return automatik;
 }
 
 function anzahl(daten) {
@@ -3031,6 +3124,7 @@ function anzahl(daten) {
 
 async function pruefen() {
   const gespeichert = localStorage.getItem(codeKey);
+  if (gespeichert && localStorage.getItem(basisKey) && automatik) return automatik.jetzt();
   const importiert = gespeichert ? null : importiereCode(feld.value.trim());
   feld.value = '';
   pausieren();
@@ -3040,7 +3134,7 @@ async function pruefen() {
   const senden = await verbinden(code,neu);
   if (nummer !== lauf) return;
   if (gespeichert && localStorage.getItem(basisKey)) {
-    melden(await automatisch(code,senden,false).abgleich());
+    await automatisch(code,senden,false).jetzt();
     return;
   }
   const antwort = await senden({aktion:'lesen'});

@@ -1,8 +1,8 @@
-const VERSION = "7c90c718fdcfd19f9b448d41db2e0d9a6bf3b59a07a08b8ba04749be47bf942a";
+const VERSION = "16dc2f43e7814b1009287f84d266e0ac707c83a678c5cdb2a949747385e8b949";
 const DATEIEN = {
   "icon-192.png?v=7ca73b3bc5fb": "sha256-fKc7O8X7E3f4R36xphKTqQCv6D1JkIbIdet6C4YT7eI=",
   "icon-512.png?v=d1b52c5362fd": "sha256-0bUsU2L9aEYYdoeOGTHfZb/P3+Z8PyEVWc9WFqTPfuA=",
-  "index.html": "sha256-9zZutvH/DRjSfOZXJ/7QRUekMc1e+JzMkYqKpS90bTk=",
+  "index.html": "sha256-cCUSOGCTMDGWwhbqzWXg3z3TewRGTVZoerlbDSj9FRc=",
   "manifest.webmanifest": "sha256-Wfs6aeChpOKqIWUxUGxhRtqe2ivhzWlrBupfHw/id+Q="
 };
 
