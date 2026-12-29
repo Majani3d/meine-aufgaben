@@ -94,6 +94,7 @@
     #importDialog #ersetzen { background:var(--symbolgrund); color:var(--symbolfarbe); }
     .sicherungstasten { display:flex; flex-wrap:wrap; gap:.5rem; }
     .sicherungstasten button { min-height:44px; overflow-wrap:anywhere; }
+    #driveCode { width:100%; min-height:44px; background:var(--karte); color:var(--tinte); margin-bottom:.5rem; }
     #onlineZulassen { accent-color: #21695d; }
     .sprachprofil { padding: 0.6rem 0; }
 
@@ -566,6 +567,19 @@
           </div>
           <input type="file" id="sicherungsdatei" accept=".json,application/json" hidden>
           <p role="status" id="sicherungsstatus"></p>
+          <section id="driveBereich" hidden>
+            <h2>Google Drive</h2>
+            <div id="driveKopplung">
+              <label for="driveCode">Geräteschlüssel</label>
+              <input id="driveCode" type="password" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="sicherungstasten">
+              <button type="button" id="drivePruefen">Verbindung prüfen</button>
+              <button type="button" id="driveStart" hidden></button>
+              <button type="button" id="driveTrennen" hidden>Verbindung trennen</button>
+            </div>
+            <p id="driveStatus" role="status">Nicht verbunden. Aufgaben bleiben auf diesem Gerät.</p>
+          </section>
         </details>
         </div>
 
@@ -832,10 +846,13 @@
           gelesen = true;
           return { daten, migration };
         },
-        speichern(daten, einstellungen = []) {
+        schreibbar() {
           this.pruefeStand();
           if (!navigator.locks) throw new Error("Dieser Browser unterstützt keinen sicheren Schreibzugriff.");
           if (!freigeben) throw new Error("Schreibzugriff nicht verfügbar. Schließe andere App-Fenster und lade die App neu.");
+        },
+        speichern(daten, einstellungen = []) {
+          this.schreibbar();
           pruefen(daten);
           const neu = JSON.stringify(daten);
           if (migrationAusstehend) {
@@ -1385,6 +1402,7 @@
         waehleRegister(ziel.id);
       } else zeigeBestand(daten);
       datenfehler.hidden = true;
+      if (!einstellungen) window.dispatchEvent(new Event("aufgaben-gespeichert"));
       return true;
     }
 
@@ -2684,7 +2702,8 @@
       const ziel = !neu.listen[erstes.id].length && zweites ? zweites : erstes;
       if (!gespeichertAusfuehren(neu, ziel.id, [
         ["todo.dunkel", optionen.dunkel ? "ja" : "nein"],
-        [onlineSchluessel, optionen.online ? "ja" : null]
+        [onlineSchluessel, optionen.online ? "ja" : null],
+        ["todo.drive.basis", null]
       ])) {
         importFehler.textContent = datenfehler.textContent;
         return;
@@ -2701,7 +2720,437 @@
       sprachelement("speicherstatus").textContent = "";
       importDialog.close();
       sicherungsstatus.textContent = "Datensicherung wiederhergestellt.";
+      window.dispatchEvent(new Event("sicherung-geladen"));
     };
   </script>
+  <script type="module">
+// Der erste Abgleich braucht eine bewusst gewählte Rolle. Ein fehlender
+// lokaler Vergleichsstand darf niemals einen Upload auslösen.
+const gleich = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+
+function waehlen(basis, lokal, fern) {
+  if (gleich(lokal, fern) || gleich(lokal, basis)) return fern;
+  if (gleich(fern, basis)) return lokal;
+  throw new Error('Konflikt: Beide Geräte haben denselben Eintrag unterschiedlich geändert.');
+}
+
+function reihenfolge(basis, lokal, fern) {
+  // Bei gleichzeitigem Anhängen bleiben beide neuen Enden erhalten.
+  const angehaengt = liste => liste.length >= basis.length && basis.every((id,i) => liste[i] === id);
+  if (angehaengt(lokal) && angehaengt(fern)) {
+    const gemeinsam = new Set(fern);
+    const neu = lokal.slice(basis.length);
+    if (neu.every(id => !gemeinsam.has(id))) return fern.concat(neu);
+  }
+  return waehlen(basis, lokal, fern);
+}
+
+function aufteilen(daten) {
+  const aufgaben = new Map();
+  const listen = new Map();
+  const register = new Map();
+  for (const r of daten.register) {
+    register.set(r.id, r.name);
+    listen.set(r.id, daten.listen[r.id].map(a => a.id));
+    for (const a of daten.listen[r.id]) aufgaben.set(a.id, {register:r.id, aufgabe:a});
+  }
+  return {register, listen, aufgaben};
+}
+
+function vereinen(basis, lokal, fern) {
+  const staende = [basis, lokal, fern].map(aufteilen);
+  const ids = reihenfolge(...staende.map(s => [...s.register.keys()]));
+  const register = ids.map(id => ({id, name:waehlen(...staende.map(s => s.register.get(id)))}));
+  const alle = new Set(staende.flatMap(s => [...s.aufgaben.keys()]));
+  const aufgaben = new Map();
+  for (const id of alle) {
+    const eintrag = waehlen(...staende.map(s => s.aufgaben.get(id)));
+    if (eintrag) aufgaben.set(id, eintrag);
+  }
+  const listen = {};
+  const folgen = new Set();
+  let letzte = 0;
+  for (const {aufgabe} of aufgaben.values()) letzte = Math.max(letzte, aufgabe.folge);
+  for (const id of ids) {
+    const positionen = reihenfolge(...staende.map(s => s.listen.get(id) ?? []));
+    listen[id] = positionen.map(key => {
+      const eintrag = aufgaben.get(key);
+      if (eintrag?.register !== id) throw new Error('Konflikt bei der Zuordnung einer Aufgabe.');
+      aufgaben.delete(key);
+      const a = eintrag.aufgabe;
+      // Zwei offline erstellte Aufgaben können dieselbe lokale Folgenummer haben.
+      const folge = folgen.has(a.folge) ? ++letzte : a.folge;
+      folgen.add(folge);
+      return {...a, folge};
+    });
+  }
+  if (aufgaben.size) throw new Error('Konflikt: Ein entferntes Register enthält noch Aufgaben.');
+  return {version:3, register, listen};
+}
+
+async function abgleichen({basis, lokal, rolle, senden, pruefen}) {
+  pruefen(lokal);
+  if (basis) pruefen(basis.bestand);
+  const antwort = await senden({aktion:'lesen'});
+  const stand = antwort.stand;
+  if (antwort.status !== 'ok' || stand?.version !== 1 || !Number.isSafeInteger(stand.revision) ||
+      stand.revision < 0 || (basis && (stand.revision < basis.revision ||
+        (stand.revision === basis.revision && !gleich(stand.bestand,basis.bestand))))) {
+    throw new Error('Kein verlässlicher Drive-Stand.');
+  }
+  let neu;
+  if (stand.revision === 0) {
+    if (stand.bestand !== null || basis || rolle !== 'start') throw new Error('Smartphone-Startbestand fehlt.');
+    neu = lokal;
+  } else {
+    pruefen(stand.bestand);
+    if (!basis) {
+      if (rolle === 'uebernehmen' || (rolle === 'start' && gleich(lokal,stand.bestand))) return stand;
+      throw new Error('Erstübernahme muss bestätigt werden.');
+    }
+    if (gleich(lokal,basis.bestand) || gleich(lokal,stand.bestand)) return stand;
+    neu = gleich(stand.bestand,basis.bestand) ? lokal : vereinen(basis.bestand,lokal,stand.bestand);
+    pruefen(neu);
+    if (gleich(neu,stand.bestand)) return stand;
+  }
+  const quittung = await senden({
+    aktion:stand.revision === 0 ? 'start' : 'schreiben', revision:stand.revision, bestand:neu
+  });
+  if (quittung.status !== 'ok' || quittung.stand?.version !== 1 ||
+      quittung.stand.revision !== stand.revision + 1 || !gleich(neu,quittung.stand.bestand)) {
+    throw new Error('Schreiben nicht bestätigt. Erneuter Abgleich erforderlich.');
+  }
+  return quittung.stand;
+}
+
+function driveVerbindung(url, verpacken, abrufen = fetch) {
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url) || typeof verpacken !== 'function') {
+    throw new Error('Ungültige Verbindung.');
+  }
+  return async anfrage => {
+    const antwort = await abrufen(url, {
+      method:'POST', credentials:'omit', referrerPolicy:'no-referrer', cache:'no-store',
+      signal:AbortSignal.timeout(25000),
+      body:JSON.stringify(await verpacken(anfrage))
+    });
+    if (!antwort.ok) throw new Error('Drive-Verbindung fehlgeschlagen.');
+    return antwort.json();
+  };
+}
+
+
+
+// Der vollständige letzte gemeinsame Stand ist die Basis für Offline-Änderungen.
+function geraet(senden, key, verbunden = () => true) {
+  let aktiv = false;
+  function frei() {
+    return !sitzung && !zug && !druck && !bild && !registerDruck && nameFeld.hidden &&
+      !bearbeiteteAufgabe && !importDialog.open && !importieren.disabled &&
+      !eingabe.value && document.activeElement !== entwurf && verbunden();
+  }
+  async function abgleich(rolle) {
+    if (aktiv || !frei()) return 'belegt';
+    aktiv = true;
+    try {
+      await speicher.bereit();
+      speicher.schreibbar();
+      const roh = localStorage.getItem(key);
+      const basis = JSON.parse(roh);
+      if (!basis && !rolle) return 'getrennt';
+      if (basis && (!localStorage.getItem('todo.aufgaben') || basis.version !== 1 ||
+          !Number.isSafeInteger(basis.revision) || basis.revision < 1))
+        throw new Error('Lokaler Vergleichsstand ungültig.');
+      const lokal = bestand;
+      const aktuell = () => bestand === lokal && frei() && localStorage.getItem(key) === roh;
+      const sicherSenden = anfrage => {
+        if (!aktuell()) throw new Error('Bestand geändert. Bitte erneut abgleichen.');
+        speicher.schreibbar();
+        return senden(anfrage);
+      };
+      const ergebnis = await abgleichen({basis, lokal, rolle, senden:sicherSenden, pruefen:speicher.pruefen});
+      if (!aktuell()) return 'erneut';
+      speicher.schreibbar();
+      const neu = ergebnis.bestand;
+      const wert = JSON.stringify(ergebnis);
+      if (JSON.stringify(neu) === JSON.stringify(lokal)) {
+        if (wert !== roh) localStorage.setItem(key, wert);
+        return 'aktuell';
+      }
+      // Vergleichsstand und Aufgaben gemeinsam unter der vorhandenen Schreibsperre ersetzen.
+      const optionen = [[key, wert]];
+      if (rolle === 'uebernehmen' && localStorage.getItem('todo.vorDrive') === null)
+        optionen.push(['todo.vorDrive', JSON.stringify(lokal)]);
+      if (!gespeichertAusfuehren(neu, aktivesRegister, optionen)) throw new Error('Speicherfehler');
+      verlauf.length = stand = letzteFolgenummer = 0;
+      for (const liste of Object.values(neu.listen)) {
+        for (const a of liste) letzteFolgenummer = Math.max(letzteFolgenummer, a.folge);
+      }
+      aktualisiereListenstatus();
+      return 'übernommen';
+    } finally {
+      aktiv = false;
+    }
+  }
+  function automatisch(melden, intervall = 60000, sofort = true) {
+    let nachAenderung;
+    const starten = async () => {
+      if (document.hidden || !navigator.onLine || aktiv) return;
+      try { melden(await abgleich()); }
+      catch (fehler) { melden(fehler.message); }
+    };
+    const timer = setInterval(starten, intervall);
+    const vormerken = () => {
+      clearTimeout(nachAenderung);
+      nachAenderung = setTimeout(starten, 2500);
+    };
+    window.addEventListener('aufgaben-gespeichert', vormerken);
+    window.addEventListener('online', starten);
+    document.addEventListener('visibilitychange', starten);
+    if (sofort) starten();
+    return () => {
+      clearInterval(timer);
+      clearTimeout(nachAenderung);
+      window.removeEventListener('aufgaben-gespeichert', vormerken);
+      window.removeEventListener('online', starten);
+      document.removeEventListener('visibilitychange', starten);
+    };
+  }
+  return {abgleich, automatisch};
+}
+
+
+
+
+// Nur die Adresse der eigenen Bereitstellung akzeptieren. Der Schlüssel bleibt gerätespezifisch.
+const adressPruefwert = 'b1f633dbb6c5429c5c48f2aff4bb0f0f149a90c834bc5c87291b91217e16ee1d';
+const codeKey = 'todo.drive.id', basisKey = 'todo.drive.basis';
+const feld = document.getElementById('driveCode');
+const kopplung = document.getElementById('driveKopplung');
+const prueftaste = document.getElementById('drivePruefen');
+const starttaste = document.getElementById('driveStart');
+const trennen = document.getElementById('driveTrennen');
+const status = document.getElementById('driveStatus');
+let stopp, vorschau, manuell = false, lauf = 0;
+
+// Nur eine zufällige Zuordnung in localStorage. Der Schlüssel ist ein
+// nicht exportierbarer CryptoKey, der ausschließlich signieren kann.
+async function schluesselSpeicher(aktion, wert) {
+  const db = await new Promise((resolve,reject) => {
+    const req = indexedDB.open('todo.drive',1);
+    req.onupgradeneeded = () => req.result.createObjectStore('geraet');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(new Error('Geschützter Schlüsselspeicher nicht verfügbar.'));
+  });
+  try {
+    return await new Promise((resolve,reject) => {
+      const tx = db.transaction('geraet',aktion === 'lesen' ? 'readonly' : 'readwrite');
+      const store = tx.objectStore('geraet');
+      const request = aktion === 'lesen' ? store.get('aktiv') :
+        aktion === 'speichern' ? store.put(wert,'aktiv') : store.delete('aktiv');
+      tx.oncomplete = () => resolve(request.result);
+      tx.onabort = () => reject(new Error('Zugriff auf den Schlüsselspeicher fehlgeschlagen.'));
+    });
+  } finally { db.close(); }
+}
+
+async function importiereCode(code) {
+  const teile = /^([\w-]+)\.([a-f0-9-]{72})$/.exec(code);
+  if (!teile) throw new Error('Bitte den vollständigen Geräteschlüssel einfügen.');
+  const bytes = new TextEncoder().encode(code);
+  try {
+    const key = await crypto.subtle.importKey('raw',bytes,{name:'HMAC',hash:'SHA-256'},false,['sign']);
+    return {id:crypto.randomUUID(),adresse:teile[1],key};
+  } finally { bytes.fill(0); }
+}
+
+async function verbinden(id, neu) {
+  const eintrag = neu || await schluesselSpeicher('lesen');
+  if (!eintrag || eintrag.id !== id || eintrag.key?.extractable !== false ||
+      eintrag.key.algorithm.name !== 'HMAC' || eintrag.key.algorithm.hash.name !== 'SHA-256')
+    throw new Error('Geräteschlüssel fehlt. Bitte Verbindung trennen und neu koppeln.');
+  const url = 'https://script.google.com/macros/s/' + eintrag.adresse + '/exec';
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(url));
+  const hash = Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2,'0')).join('');
+  if (hash !== adressPruefwert) throw new Error('Dieser Schlüssel gehört zu einer anderen Verbindung.');
+  const senden = driveVerbindung(url, async anfrage => {
+    const nachricht = JSON.stringify({...anfrage,version:2,zeit:Date.now(),nonce:crypto.randomUUID()});
+    const mac = await crypto.subtle.sign('HMAC',eintrag.key,new TextEncoder().encode(nachricht));
+    return {nachricht, signatur:btoa(String.fromCharCode(...new Uint8Array(mac)))};
+  });
+  return async anfrage => {
+    let antwort;
+    try { antwort = await senden(anfrage); }
+    catch { throw new Error('Drive nicht erreichbar. Deine Aufgaben bleiben lokal gespeichert.'); }
+    if (antwort?.status === 'gesperrt') throw new Error('Zugriff gesperrt. Bitte Geräteschlüssel und Uhrzeit prüfen.');
+    if (antwort?.status !== 'ok' || !['PC','HANDY'].includes(antwort.rolle))
+      throw new Error('Kein bestätigter Stand. Bitte erneut abgleichen.');
+    if (antwort.rolle === 'HANDY' && location.protocol !== 'https:')
+      throw new Error('Auf dem Laptop bitte den PC-Schlüssel verwenden.');
+    return antwort;
+  };
+}
+
+function anzeige() {
+  const gekoppelt = !!localStorage.getItem(codeKey);
+  kopplung.hidden = gekoppelt;
+  trennen.hidden = !gekoppelt;
+  starttaste.hidden = !vorschau;
+  prueftaste.textContent = localStorage.getItem(basisKey) ? 'Jetzt abgleichen' : 'Verbindung prüfen';
+}
+
+function melden(text) {
+  if (text === 'aktuell' || text === 'übernommen') {
+    status.textContent = 'Automatisch aktiv. Letzter Abgleich um ' +
+      new Date().toLocaleTimeString('de-DE') + (text === 'übernommen' ? ' – Änderungen übernommen.' : '.');
+  } else if (text === 'belegt' || text === 'erneut') {
+    status.textContent = 'Abgleich verschoben. Bitte laufende Eingaben beenden.';
+  } else if (text !== 'getrennt') status.textContent = text;
+}
+
+function pausieren() {
+  lauf++;
+  stopp?.();
+  stopp = null;
+  vorschau = null;
+}
+
+function automatisch(code, senden, sofort) {
+  const nummer = lauf;
+  const aktuell = () => nummer === lauf && localStorage.getItem(codeKey) === code;
+  const app = geraet(senden,basisKey,aktuell);
+  stopp = app.automatisch(text => {
+    if (aktuell()) melden(text);
+  },60000,sofort);
+  return app;
+}
+
+function anzahl(daten) {
+  const n = Object.values(daten.listen).reduce((summe,liste) => summe + liste.length,0);
+  return daten.register.length + ' Register, ' + n + (n === 1 ? ' Aufgabe' : ' Aufgaben');
+}
+
+async function pruefen() {
+  const gespeichert = localStorage.getItem(codeKey);
+  const importiert = gespeichert ? null : importiereCode(feld.value.trim());
+  feld.value = '';
+  pausieren();
+  const nummer = lauf;
+  const neu = await importiert;
+  const code = gespeichert || neu.id;
+  const senden = await verbinden(code,neu);
+  if (nummer !== lauf) return;
+  if (gespeichert && localStorage.getItem(basisKey)) {
+    melden(await automatisch(code,senden,false).abgleich());
+    return;
+  }
+  const antwort = await senden({aktion:'lesen'});
+  const {rolle,stand:fern} = antwort;
+  if (nummer !== lauf) return;
+  speicher.schreibbar();
+  if (fern?.version !== 1 || !Number.isSafeInteger(fern.revision) || fern.revision < 0 ||
+      (fern.revision === 0 && fern.bestand !== null)) throw new Error('Ungültiger Drive-Stand.');
+  if (fern.revision) speicher.pruefen(fern.bestand);
+  if (!gespeichert) {
+    localStorage.removeItem(basisKey);
+    await schluesselSpeicher('speichern',neu);
+    try {
+      speicher.schreibbar();
+      if (nummer !== lauf) throw new Error('Kopplung abgebrochen.');
+      localStorage.setItem(codeKey,code);
+    } catch (e) {
+      await schluesselSpeicher('loeschen');
+      throw e;
+    }
+  }
+  if (fern.revision === 0 && !(rolle === 'HANDY' && antwort.startErlaubt === true)) {
+    melden('Verbunden. Erstübernahme vom Smartphone steht aus. Es werden keine Aufgaben übertragen.');
+    return;
+  }
+  const start = fern.revision === 0;
+  if (start && !Object.values(bestand.listen).some(liste => liste.length))
+    throw new Error('Ein leerer Bestand darf den Abgleich nicht starten.');
+  if (!start && rolle === 'HANDY' && JSON.stringify(fern.bestand) !== JSON.stringify(bestand))
+    throw new Error('Smartphone und Drive weichen voneinander ab. Zur Sicherheit wurde nichts ersetzt.');
+  vorschau = {code,senden,fern,lokal:bestand,start};
+  starttaste.textContent = start ? 'Smartphone-Bestand bereitstellen' : 'Drive-Bestand übernehmen';
+  melden(start ? 'Bereit für den ersten Upload. ' + anzahl(bestand) + '.'
+    : 'In Drive liegen ' + anzahl(fern.bestand) + '. Vor dem Ersetzen kannst du den lokalen Bestand exportieren.');
+}
+
+async function starten() {
+  const {code,senden,fern,lokal,start} = vorschau;
+  const frage = start
+    ? 'Die gesicherten Smartphone-Aufgaben jetzt erstmals an Google Drive übertragen und automatisch abgleichen?'
+    : 'Alle lokalen Aufgaben durch den angezeigten Drive-Bestand ersetzen und automatisch abgleichen? Der lokale Verlauf wird geleert.';
+  if (!confirm(frage)) { melden('Abgebrochen. Kein Abgleich gestartet.'); return; }
+  const nummer = lauf;
+  const aktuell = () => lauf === nummer && localStorage.getItem(codeKey) === code &&
+    bestand === lokal && localStorage.getItem(basisKey) === null;
+  if (!aktuell()) throw new Error('Bestand geändert. Bitte Verbindung erneut prüfen.');
+  const kontrolliert = async anfrage => {
+    const antwort = await senden(anfrage);
+    if (anfrage.aktion === 'lesen' && (JSON.stringify(antwort.stand) !== JSON.stringify(fern) ||
+        (start && (antwort.rolle !== 'HANDY' || antwort.startErlaubt !== true))))
+      throw new Error('Drive-Stand geändert. Bitte Verbindung erneut prüfen.');
+    return antwort;
+  };
+  const ergebnis = await geraet(kontrolliert,basisKey,aktuell).abgleich(start?'start':'uebernehmen');
+  if (nummer !== lauf) return;
+  melden(ergebnis);
+  if (localStorage.getItem(basisKey)) automatisch(code,senden,false);
+}
+
+async function bedienen(aktion) {
+  if (manuell) return;
+  manuell = true;
+  prueftaste.disabled = starttaste.disabled = trennen.disabled = true;
+  try {
+    await speicher.bereit();
+    speicher.schreibbar();
+    await aktion();
+  } catch (e) {
+    melden(e.message);
+  } finally {
+    manuell = false;
+    prueftaste.disabled = starttaste.disabled = trennen.disabled = false;
+    if (aktion !== pruefen) vorschau = null;
+    anzeige();
+  }
+}
+
+prueftaste.onclick = () => bedienen(pruefen);
+starttaste.onclick = () => bedienen(starten);
+trennen.onclick = () => bedienen(async () => {
+  pausieren();
+  localStorage.removeItem(basisKey);
+  await schluesselSpeicher('loeschen');
+  localStorage.removeItem(codeKey);
+  melden('Verbindung getrennt. Lokale Aufgaben bleiben erhalten.');
+});
+window.addEventListener('sicherung-geladen', () => {
+  pausieren();
+  if (localStorage.getItem(codeKey)) melden('Nach Wiederherstellung pausiert. Bitte Verbindung erneut prüfen.');
+  anzeige();
+});
+
+async function initialisieren() {
+  if (localStorage.getItem('todo.drive.code') !== null) {
+    localStorage.removeItem('todo.drive.code');
+    localStorage.removeItem(basisKey);
+  }
+  anzeige();
+  document.getElementById('driveBereich').hidden = false;
+  const code = localStorage.getItem(codeKey);
+  if (!code) return;
+  if (!localStorage.getItem(basisKey)) return melden('Verbunden. Automatischer Abgleich noch nicht gestartet.');
+  const nummer = lauf;
+  const senden = await verbinden(code);
+  if (nummer === lauf) {
+    melden('Automatischer Abgleich wartet auf Verbindung.');
+    automatisch(code,senden,true);
+  }
+}
+initialisieren().catch(e => melden(e.message));
+</script>
 </body>
 </html>
